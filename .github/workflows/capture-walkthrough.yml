@@ -1,0 +1,55 @@
+name: Capture docs walkthrough
+on:
+  push:
+    branches: [docs/capture-walkthrough]
+    paths: ['.github/workflows/capture-walkthrough.yml', 'scripts/capture-walkthrough.py']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the published APK and camera sample
+        run: |
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          mkdir -p /tmp/move-demo
+          cd /tmp/move-demo
+          root=https://github.com/oddship/move-alarm-android/releases/download/v1.1.2
+          curl -fLsS --retry 3 -O "$root/Move-Alarm-v1.1.2-debug.apk" -O "$root/Move-Alarm-v1.1.2-debug.apk.sha256"
+          sha256sum -c Move-Alarm-v1.1.2-debug.apk.sha256
+          curl -fLsS --retry 3 'https://upload.wikimedia.org/wikipedia/commons/5/53/Mr-yoga-mountain-pose-1.jpg' -o source.jpg
+          ffmpeg -v error -i source.jpg -vf 'scale=-2:560,pad=960:720:(ow-iw)/2:(oh-ih)/2:0xe6e6e6' -frames:v 1 -q:v 2 camera.jpg
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front imagefile:/tmp/move-demo/camera.jpg
+          script: python3 scripts/capture-walkthrough.py /tmp/move-demo/Move-Alarm-v1.1.2-debug.apk demo-screens
+      - name: Optimize screenshots
+        run: |
+          mkdir -p docs/_static/screenshots
+          for file in demo-screens/*.png; do
+            ffmpeg -v error -i "$file" -vf 'scale=720:-2' -quality 88 "docs/_static/screenshots/$(basename "$file" .png).webp"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough-screens
+          path: docs/_static/screenshots/*.webp
+  save:
+    needs: capture
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: walkthrough-screens
+          path: docs/_static/screenshots
+      - run: |
+          git add docs/_static/screenshots/*.webp
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: capture Android v1.1.2 walkthrough screens'
+          git push origin HEAD:refs/heads/docs/capture-walkthrough
