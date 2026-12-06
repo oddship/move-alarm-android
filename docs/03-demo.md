@@ -71,7 +71,25 @@ See the two positions for each exercise below. Switch the joint markers on or of
     </div>
     <figcaption>
       <p class="move-pose-labels"><strong>Top position</strong><strong>Lowered position</strong></p>
-      <p>Press back up to finish the rep. Use the same motion if your camera faces you from the front.</p>
+      <p>Press back up to finish the rep.</p>
+    </figcaption>
+  </figure>
+
+  <figure class="move-pose-example" id="pose-push-ups-front">
+    <h3>Push-ups facing the camera</h3>
+    <div class="move-preview-screens">
+      <img src="../_static/pose-push-ups-front.webp" alt="Two head-on push-up positions with both palms visible. Left, arms straight. Right, chest lowered and elbows bent." width="1080" height="450" loading="lazy">
+      <svg class="move-pose-on" viewBox="0 0 770 321" aria-hidden="true" focusable="false">
+        <path d="M143 114L119 185L108 266 M250 114L276 185L289 266 M143 114L250 114 M480 177L447 176L452 266 M630 177L669 176L659 266 M480 177L630 177"/>
+        <circle cx="143" cy="114" r="5"/><circle cx="119" cy="185" r="5"/><circle cx="108" cy="266" r="5"/>
+        <circle cx="250" cy="114" r="5"/><circle cx="276" cy="185" r="5"/><circle cx="289" cy="266" r="5"/>
+        <circle cx="480" cy="177" r="5"/><circle cx="447" cy="176" r="5"/><circle cx="452" cy="266" r="5"/>
+        <circle cx="630" cy="177" r="5"/><circle cx="669" cy="176" r="5"/><circle cx="659" cy="266" r="5"/>
+      </svg>
+    </div>
+    <figcaption>
+      <p class="move-pose-labels"><strong>Top position</strong><strong>Lowered position</strong></p>
+      <p>Place the phone low, directly in front of your head. Keep both shoulders, elbows, and hands in view. Step the phone back if your hands are cut off.</p>
     </figcaption>
   </figure>
 

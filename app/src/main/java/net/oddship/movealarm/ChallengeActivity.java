@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -63,6 +64,9 @@ public final class ChallengeActivity extends ComponentActivity {
     private int goal;
     private MovementCounter counter;
     private PreviewView previewView;
+    private LinearLayout practiceGuide;
+    private ImageView practiceExample;
+    private boolean showFrontExample;
     private PoseOverlay overlay;
     private boolean showPose;
     private Button poseToggle;
@@ -95,6 +99,7 @@ public final class ChallengeActivity extends ComponentActivity {
         store = new AlarmStore(this);
         Intent intent = getIntent();
         practice = intent.getBooleanExtra(AlarmStore.PRACTICE, false);
+        showFrontExample = state != null && state.getBoolean("frontExample");
         session = intent.getLongExtra(AlarmStore.SESSION, 0);
         boolean restored = state != null && state.getLong("session") == session;
         boolean valid = practice || isRinging();
@@ -151,6 +156,7 @@ public final class ChallengeActivity extends ComponentActivity {
         state.putLong("session", session);
         state.putBoolean("completed", completed);
         state.putBoolean("cameraStarted", cameraStarted);
+        state.putBoolean("frontExample", showFrontExample);
         state.putInt("progress", counter.savedProgress());
         super.onSaveInstanceState(state);
     }
@@ -173,7 +179,7 @@ public final class ChallengeActivity extends ComponentActivity {
         overlay = new PoseOverlay(this);
         screen.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
-        FrameLayout chrome = new FrameLayout(this);
+        LinearLayout chrome = Ui.column(this);
         Ui.setInsets(chrome, 14, 7);
         screen.addView(chrome, new FrameLayout.LayoutParams(-1, -1));
 
@@ -198,7 +204,29 @@ public final class ChallengeActivity extends ComponentActivity {
         meter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff65564a));
         top.addView(meter, Ui.dp(this, 200), Ui.dp(this, 14));
         Ui.space(top, 20);
-        chrome.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        chrome.addView(top, -1, -2);
+
+        practiceGuide = Ui.column(this);
+        if (practice) {
+            practiceExample = new ImageView(this);
+            practiceExample.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            practiceExample.setPadding(0, 0, 0, Ui.dp(this, 8));
+            practiceGuide.addView(practiceExample, new LinearLayout.LayoutParams(-1, 0, 1));
+            if (exercise == Exercise.PUSH_UP) {
+                Button changeAngle = Ui.button(this, "", false);
+                showPushUpExample(changeAngle);
+                changeAngle.setOnClickListener(v -> {
+                    showFrontExample = !showFrontExample;
+                    showPushUpExample(changeAngle);
+                });
+                practiceGuide.addView(changeAngle, -1, -2);
+                Ui.space(practiceGuide, 8);
+            } else {
+                practiceExample.setImageResource(exercise.exampleImage);
+                practiceExample.setContentDescription(exercise.exampleDescription);
+            }
+        }
+        chrome.addView(practiceGuide, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout bottom = Ui.column(this);
         int pad = Ui.dp(this, 12);
@@ -244,9 +272,17 @@ public final class ChallengeActivity extends ComponentActivity {
         leaveParams.setMarginStart(Ui.dp(this, 7));
         controls.addView(leave, leaveParams);
         bottom.addView(controls);
-        chrome.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        chrome.addView(bottom, -1, -2);
 
         setContentView(screen);
+    }
+
+    private void showPushUpExample(Button changeAngle) {
+        practiceExample.setImageResource(showFrontExample ? R.drawable.pose_push_ups_front : exercise.exampleImage);
+        practiceExample.setContentDescription(showFrontExample
+                ? "Front-view push-up example. Face the camera, lower your chest, then press back up."
+                : exercise.exampleDescription);
+        changeAngle.setText(showFrontExample ? "Show side-view example" : "Show front-view example");
     }
 
     private void updateToggle() {
@@ -315,6 +351,7 @@ public final class ChallengeActivity extends ComponentActivity {
                 });
                 if (cameraStarted) {
                     start.setVisibility(View.GONE);
+                    practiceGuide.setVisibility(View.INVISIBLE);
                     message(exercise.instructions);
                 }
             } catch (Exception failure) {
@@ -402,7 +439,8 @@ public final class ChallengeActivity extends ComponentActivity {
         closeCamera();
         start.setEnabled(true);
         start.setVisibility(android.view.View.VISIBLE);
-        previewView.setVisibility(android.view.View.INVISIBLE);
+        previewView.setVisibility(View.INVISIBLE);
+        if (practice) practiceGuide.setVisibility(View.VISIBLE);
         message(text);
     }
 
@@ -427,6 +465,7 @@ public final class ChallengeActivity extends ComponentActivity {
         closeCamera();
         start.setVisibility(android.view.View.GONE);
         previewView.setVisibility(android.view.View.INVISIBLE);
+        practiceGuide.setVisibility(View.INVISIBLE);
         poseToggle.setVisibility(View.GONE);
         leave.setText(!practice && store.active() != null ? "Next alarm" : "Back to alarms");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

@@ -13,7 +13,10 @@ Start in **Practice** from the alarm editor. Tap **Start camera**, set your phon
 
 ### Push-ups
 
-Set the phone low, in front of your head or to one side. From the front, keep both arms in frame. From the side, show the near shoulder, arm, hip, and ankle. Bend your elbows to lower down, then press back up to count a rep.
+Bend your elbows to lower down, then press back up to count a rep. Move Alarm handles both camera angles automatically.
+
+- **Facing the camera.** Set the phone low and directly in front of your head. Keep both shoulders, elbows, and hands in frame. Step the phone back far enough to show your feet if your shoulders hide your hips. [See the front view](../demo/#pose-push-ups-front).
+- **Side view.** Set the phone low to one side and keep the near shoulder, arm, hip, and ankle visible. [See the side view](../demo/#pose-push-ups).
 
 ### Jumping jacks
 

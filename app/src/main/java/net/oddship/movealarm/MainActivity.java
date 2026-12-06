@@ -39,6 +39,7 @@ import java.util.Locale;
 
 public final class MainActivity extends ComponentActivity {
     private AlarmStore store;
+    private UpdateFlow updates;
     private AlarmStore.Plan draft;
     private AlarmStore.Plan pending;
     private LinearLayout layout;
@@ -63,6 +64,7 @@ public final class MainActivity extends ComponentActivity {
         super.onCreate(state);
         store = new AlarmStore(this);
         store.migrate();
+        updates = new UpdateFlow(this, state, () -> draft == null && store.active() == null);
         RingService.createChannel(this);
         if (state != null) {
             draft = restorePlan(state.getString("draft"));
@@ -79,7 +81,15 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (draft == null) render();
+        if (draft == null) {
+            render();
+            updates.check(false);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        updates.close();
+        super.onDestroy();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -90,6 +100,7 @@ public final class MainActivity extends ComponentActivity {
             throw new IllegalStateException(impossible);
         }
         super.onSaveInstanceState(state);
+        updates.saveState(state);
     }
 
     private AlarmStore.Plan restorePlan(String value) {
@@ -141,7 +152,6 @@ public final class MainActivity extends ComponentActivity {
         Ui.space(layout, 14);
         if (alarms.isEmpty()) {
             layout.addView(Ui.text(this, "No alarms set", 21, Ui.MUTED));
-            return;
         }
         boolean enabled = false;
         for (AlarmStore.Plan alarm : alarms) {
@@ -157,6 +167,12 @@ public final class MainActivity extends ComponentActivity {
                 else openNotificationSettings();
             });
             layout.addView(restore);
+        }
+        if (ringing == null) {
+            Ui.space(layout, 16);
+            Button checkUpdates = quietButton("Check for updates");
+            checkUpdates.setOnClickListener(v -> updates.check(true));
+            layout.addView(checkUpdates);
         }
     }
 

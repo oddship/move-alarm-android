@@ -148,8 +148,9 @@ final class MovementCounter {
         // At a low, head-on angle the hips should sit near or farther back than the shoulders.
         boolean frontal = width >= 12 && Math.abs(leftShoulder.y() - rightShoulder.y()) < .48 * width
                 && Math.abs(leftShoulder.z() - rightShoulder.z()) < .8 * width;
-        boolean plank = hipsVisible && (hips.z() - shoulders.z() > .40 * width
-                || Math.abs(hips.y() - shoulders.y()) < .36 * width);
+        boolean plank = hipsVisible ? hips.z() - shoulders.z() > .40 * width
+                || Math.abs(hips.y() - shoulders.y()) < .36 * width
+                : rearFeetVisible(frame, shoulders, width);
         Reading base = new Reading(Phase.BETWEEN, "Get into a high plank");
         if (!frontal || (!plank && !(ready || extended)) || height <= 0) return base;
         if (hipsVisible && !plank && hips.y() - shoulders.y() > .7 * width) return base;
@@ -159,6 +160,14 @@ final class MovementCounter {
         if (plank && Math.min(leftAngle, rightAngle) >= 147 && height > .47 * width) phase = Phase.READY;
         else if (Math.max(leftAngle, rightAngle) <= 122 && height < .70 * width) phase = Phase.EXTENDED;
         return new Reading(phase, base.cue());
+    }
+
+    private boolean rearFeetVisible(Frame frame, Point shoulders, double width) {
+        if (!frame.sees(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) return false;
+        Point ankles = midpoint(frame.get(Joint.LEFT_ANKLE), frame.get(Joint.RIGHT_ANKLE));
+        return ankles.z() - shoulders.z() > .75 * width
+                && Math.abs(ankles.x() - shoulders.x()) < .8 * width
+                && ankles.y() - shoulders.y() < 1.7 * width;
     }
 
     private Reading jack(Frame frame) {

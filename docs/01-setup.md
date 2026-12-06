@@ -17,7 +17,7 @@ Updating an existing copy? Install the new APK over it to keep your alarms. If A
 
 1. Tap **Add alarm**, then tap the time to change it. Use **Repeat daily** if you want the alarm every day.
 2. Tap the exercise under **Wake-up challenge** to choose push-ups, jumping jacks, or dance. Use **−** and **+** to set the target.
-3. Tap the **Practice** row for your challenge, then **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
+3. Tap the **Practice** row for your challenge to see the example positions, then tap **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
 4. Under **Alarm sound**, tap **Built-in tone** to change it. Choose a local audio file to use your own music.
 5. Tap **Save alarm** and allow **Alarms & reminders** and notifications if Android asks. If prompted, you can also allow full-screen alerts to open the challenge from the lock screen.
 
@@ -30,6 +30,12 @@ Set a test alarm for a minute or two ahead, save it, and lock your phone. When i
 ## Manage your alarms
 
 Tap an alarm time to edit it. Use the switch to turn an alarm on or off. If two alarms ring at the same time, they run one after the other, each with its own challenge and sound. After a restart, unlock your phone once so the app can restore future alarms.
+
+## Update Move Alarm
+
+Move Alarm checks GitHub for updates when you open the app, at most once a day. You can also tap **Check for updates** on the alarm list. Tap **Download update** if a compatible release is available, then confirm the install in Android. Android may ask you to allow installs from Move Alarm the first time.
+
+In-place updates require the same signing key. If a prerelease uses a different key, the app shows a link to the GitHub release and explains that a fresh install is required.
 
 ## If you need to stop an alarm
 

@@ -62,14 +62,19 @@ if [[ "$signing" == release ]]; then
 else
     cp "$source_apk" "$apk"
 fi
-"$tools/apksigner" verify "$apk"
+certificates=$("$tools/apksigner" verify --print-certs "$apk")
+signer=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certificates")
+if [[ ! "$signer" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Unable to read the APK signing certificate." >&2
+    exit 1
+fi
 "$tools/zipalign" -c -P 16 4 "$apk"
 (
     cd "$output"
     sha256sum "$name.apk" > "$name.apk.sha256"
 )
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'apk=%s\nchecksum=%s\nname=%s\nsigning=%s\n' \
-        "$apk" "$apk.sha256" "$name" "$signing" >> "$GITHUB_OUTPUT"
+    printf 'apk=%s\nchecksum=%s\nname=%s\nsigning=%s\nsigner=%s\n' \
+        "$apk" "$apk.sha256" "$name" "$signing" "$signer" >> "$GITHUB_OUTPUT"
 fi
 printf 'Built and verified %s\n' "$apk"
