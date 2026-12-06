@@ -1,13 +1,34 @@
+---
+title: Camera guide
+description: Frame your push-ups, jumping jacks, or dance and troubleshoot the rep counter.
+---
+
 # Camera and challenges
 
-Tap **Start camera** to open the full-screen preview. The large counter and cue stay visible from a distance. Use **Pose overlay** to see the joints the app detects. The preference carries over from practice to your next alarm.
+Start in **Practice** from the alarm editor. Tap **Start camera**, set your phone where you can read the counter, and check the framing before you move.
 
-| Challenge | Where to put the phone |
-| --- | --- |
-| Push-ups | Place the phone low in front of your head or to one side. From the front, keep both arms in frame. From the side, show the near shoulder, arm, hip, and ankle. |
-| Jumping jacks | Face the phone and leave room for both hands and feet at the widest point of the movement. |
-| Dance | Face the camera. Keep your shoulders, hips, and wrists visible. The movement timer pauses when you stop moving. |
+## Where to put your phone
 
-Pose detection uses CameraX and the bundled ML Kit model on the device. Camera frames are processed locally without being saved. If tracking is inconsistent, try brighter lighting and adjust your placement in **Practice**.
+### Push-ups
 
-The file picker supports audio files for alarms. Spotify requires written approval for alarm playback under its [Developer Policy](https://developer.spotify.com/policy).
+Set the phone low, in front of your head or to one side. From the front, keep both arms in frame. From the side, show the near shoulder, arm, hip, and ankle. Bend your elbows to lower down, then press back up to count a rep.
+
+### Jumping jacks
+
+Face the phone and step back until your hands and feet fit at the widest part of a jack. Start with your arms down and feet together, jump to hands overhead and feet apart, then return to the start to count a rep.
+
+### Dance
+
+Face the phone with your shoulders, hips, and wrists visible. The timer counts movement and pauses when you stop.
+
+## If the counter doesn't move
+
+- Turn on **Pose overlay**. The dots and lines show the joints the camera can see. The setting carries over from practice to the alarm.
+- If joints disappear, move the phone back or adjust its angle. Light yourself from the front and try again in **Practice**.
+- Follow the cue at the bottom of the screen and complete the full movement. For push-ups, try the other camera angle if one side is hard to frame.
+
+[Try the overlay in the demo →](../demo/#try-the-pose-overlay)
+
+## Camera privacy
+
+Pose detection runs on your phone. Move Alarm does not save or upload camera frames.

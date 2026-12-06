@@ -1,11 +1,36 @@
-# Set up your alarms
+---
+title: Get started
+description: Install Move Alarm, set a challenge, and test your first alarm.
+---
 
-1. Open **Add alarm**, pick a wake-up time, and select a challenge and target. Enable **Repeat daily** for a daily alarm.
-2. Use **Practice** to try the challenge with the real camera. Step back until the relevant joints fit in the frame.
-3. Under **Alarm sound**, keep the built-in tone or choose an audio file from Android's file picker. The built-in tone covers an unavailable file.
-4. Save the alarm and allow alarms and reminders plus notifications when Android asks. On supported versions, enable full-screen alerts if you want the challenge to open on the lock screen.
-5. Try a near-term alarm with your phone locked. Tap the notification if Android shows it instead of opening the challenge automatically.
+# Set up your first alarm
 
-Tap an alarm time to edit it. Use its switch to enable or disable it. Alarms that ring at the same time queue, and each keeps its own challenge and sound. After reboot, future alarms are restored after the phone is unlocked.
+## Install Move Alarm
 
-**Alarm help** offers an emergency stop if you cannot do the challenge. Hold for five seconds and release, or type `STOP` and confirm. Ringing also stops after ten minutes.
+1. On your Android phone, tap **Download** in the site navigation.
+2. Open the downloaded APK. If Android asks, tap **Settings** and allow installs from the browser or file manager you used. Return to the installer and tap **Install**.
+3. Open **Move Alarm**. You can turn off **Allow from this source** again after installation.
+
+Updating an existing copy? Install the new APK over it to keep your alarms. If Android reports a signing-key mismatch, note your alarm settings before uninstalling the old copy. Uninstalling removes its saved alarms.
+
+## Set a time, challenge, and sound
+
+1. Tap **Add alarm**, then tap the time to change it. Use **Repeat daily** if you want the alarm every day.
+2. Tap the exercise under **Wake-up challenge** to choose push-ups, jumping jacks, or dance. Use **−** and **+** to set the target.
+3. Tap the **Practice** row for your challenge, then **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
+4. Under **Alarm sound**, tap **Built-in tone** to change it. Choose a local audio file to use your own music.
+5. Tap **Save alarm** and allow **Alarms & reminders** and notifications if Android asks. If prompted, you can also allow full-screen alerts to open the challenge from the lock screen.
+
+Your chosen audio plays at alarm volume during the challenge. The built-in tone plays if the file is unavailable. Spotify playback requires approval under [Spotify’s Developer Policy](https://developer.spotify.com/policy).
+
+## Test it with your phone locked
+
+Set a test alarm for a minute or two ahead, save it, and lock your phone. When it rings, open the ringing notification if the challenge hasn't appeared automatically. Tap **Start camera** and complete your target to stop the sound. If the alarm doesn't ring, open Move Alarm and tap **Review alarm permissions** if it appears. Check the phone's alarm volume too.
+
+## Manage your alarms
+
+Tap an alarm time to edit it. Use the switch to turn an alarm on or off. If two alarms ring at the same time, they run one after the other, each with its own challenge and sound. After a restart, unlock your phone once so the app can restore future alarms.
+
+## If you need to stop an alarm
+
+Open **Alarm help** during the challenge. Hold **Hold to stop** for five seconds and release, or choose **Type instead**, enter `STOP`, and confirm. Ringing also stops after ten minutes.

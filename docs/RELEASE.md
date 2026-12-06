@@ -1,3 +1,7 @@
+---
+title: Release guide
+---
+
 # Android releases
 
 ## Cut a version
