@@ -1,14 +1,13 @@
 package net.oddship.movealarm;
 
-import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -91,9 +90,16 @@ final class EmergencyStopDialog {
 
     private static final class HoldGesture implements View.OnTouchListener {
         private final ProgressBar progress;
-        private ObjectAnimator animation;
         private long started = -1;
         private boolean confirmed;
+        private final Runnable updateProgress = new Runnable() {
+            @Override public void run() {
+                if (started < 0) return;
+                long elapsed = SystemClock.uptimeMillis() - started;
+                progress.setProgress((int) (Math.min(elapsed, HOLD_MILLIS) * 100 / HOLD_MILLIS));
+                if (elapsed < HOLD_MILLIS) progress.postDelayed(this, 50);
+            }
+        };
 
         HoldGesture(ProgressBar progress) {
             this.progress = progress;
@@ -104,10 +110,7 @@ final class EmergencyStopDialog {
             if (action == MotionEvent.ACTION_DOWN) {
                 cancel();
                 started = event.getEventTime();
-                animation = ObjectAnimator.ofInt(progress, "progress", 0, 100);
-                animation.setDuration(HOLD_MILLIS);
-                animation.setInterpolator(new LinearInterpolator());
-                animation.start();
+                updateProgress.run();
             } else if (action == MotionEvent.ACTION_UP) {
                 boolean held = started >= 0 && inside(view, event)
                         && event.getEventTime() - started >= HOLD_MILLIS;
@@ -131,10 +134,7 @@ final class EmergencyStopDialog {
 
         void cancel() {
             started = -1;
-            if (animation != null) {
-                animation.cancel();
-                animation = null;
-            }
+            progress.removeCallbacks(updateProgress);
             progress.setProgress(0);
         }
     }
