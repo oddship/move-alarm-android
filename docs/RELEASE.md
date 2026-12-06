@@ -11,7 +11,13 @@ git tag -a v1.2 -m "Move Alarm v1.2"
 git push origin v1.2
 ```
 
-The [release workflow](https://github.com/oddship/move-alarm-android/actions/workflows/release.yml) runs lint, builds the APK, verifies its signature and alignment, and checks `versionName` against the tag. It publishes the APK and its SHA-256 checksum to [GitHub Releases](https://github.com/oddship/move-alarm-android/releases). Running the workflow on a branch builds a preview artifact without creating a release. A failed run can be restarted from GitHub Actions. An existing APK for that tag is left in place.
+You can also push a matching release branch and let CI create the tag:
+
+```sh
+git push origin HEAD:refs/heads/release/v1.2
+```
+
+The [release workflow](https://github.com/oddship/move-alarm-android/actions/workflows/release.yml) runs lint, builds the APK, verifies its signature and alignment, and checks `versionName` against the tag. It publishes the APK and its SHA-256 checksum to [GitHub Releases](https://github.com/oddship/move-alarm-android/releases). Running the workflow manually on an ordinary branch builds a preview artifact. A failed run can be restarted from GitHub Actions. An existing APK for that tag is left in place.
 
 ## Signing
 
