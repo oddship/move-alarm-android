@@ -7,7 +7,7 @@ description: Install Move Alarm, set a challenge, and test your first alarm.
 
 ## Install Move Alarm
 
-1. On your Android phone, tap **Download** in the site navigation.
+1. On your phone, tap **Download for Android** on the [Move Alarm homepage](../).
 2. Open the downloaded APK. If Android asks, tap **Settings** and allow installs from the browser or file manager you used. Return to the installer and tap **Install**.
 3. Open **Move Alarm**. You can turn off **Allow from this source** again after installation.
 

@@ -34,7 +34,7 @@ main .container:has(.move-hero) > .page-actions {
   color: #e3d5c6;
 }
 
-[data-apk-arm64][hidden],
+[data-apk-options][hidden],
 [data-apk-recommendation][hidden] {
   display: none;
 }
@@ -60,6 +60,29 @@ main .container:has(.move-hero) > .page-actions {
 
 .move-actions .button:hover {
   text-decoration: underline;
+}
+
+.move-download-options {
+  margin-top: .75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e3d5c6;
+  font-size: .9rem;
+}
+
+.move-download-options summary {
+  width: fit-content;
+  padding: 0;
+  cursor: pointer;
+}
+
+.move-download-options ul {
+  margin-block: .4rem 0;
+}
+
+.move-download-options small {
+  margin-inline-start: .25rem;
 }
 
 .move-requirement {

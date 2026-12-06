@@ -32,9 +32,9 @@ for file in "$docs/config.toml" "$docs/index.md"; do
     sed -i -E "s#https://github[.]com/oddship/move-alarm-android/releases/download/v[0-9.]+/Move-Alarm-v[0-9.]+(-debug)?[.]apk#$url#g" "$file"
     grep -Fq -- "$url" "$file"
 done
-sed -i -E '/data-apk-arm64 /s/ hidden//; /data-apk-arm64 /s/data-apk-arm64 /data-apk-arm64 hidden /' "$docs/index.md"
+sed -i -E '/data-apk-options/ s/data-apk-options( hidden)?/data-apk-options hidden/' "$docs/index.md"
 if [[ -n "$arm64" ]]; then
-    sed -i -E "/data-apk-arm64 /{s#https://github[.]com/oddship/move-alarm-android/releases/download/v[0-9.]+/Move-Alarm-v[0-9.]+-arm64-v8a[.]apk#$arm64#; s/ hidden//;}" "$docs/index.md"
+    sed -i -E "/data-apk-arm64 /s#https://github[.]com/oddship/move-alarm-android/releases/download/v[0-9.]+/Move-Alarm-v[0-9.]+-arm64-v8a[.]apk#$arm64#; /data-apk-options/ s/ hidden//" "$docs/index.md"
     grep -Fq -- "$arm64" "$docs/index.md"
 fi
 printf 'Docs APK link: %s\n' "$url"

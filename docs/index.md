@@ -13,10 +13,15 @@ description: An Android alarm you turn off with push-ups, jumping jacks, or danc
     <h1 id="move-title">An alarm you stop by moving</h1>
     <p>Choose push-ups, jumping jacks, or dance. Move Alarm uses your front camera to track your progress and stops ringing when you hit your target.</p>
     <div class="move-actions">
-      <a class="button large move-download" data-apk-universal href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Download APK</a>
-      <a class="button outline large" data-apk-arm64 hidden href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.5/Move-Alarm-v1.1.5-arm64-v8a.apk">Smaller ARM64 APK</a>
+      <a class="button large move-download" data-apk-primary href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Download for Android</a>
     </div>
-    <p class="move-requirement" data-apk-recommendation role="status" hidden>ARM64 recommended for this Android device.</p>
+    <details class="move-download-options" data-apk-options hidden>
+      <summary>Other downloads</summary>
+      <ul>
+        <li><a data-apk-arm64 href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.5/Move-Alarm-v1.1.5-arm64-v8a.apk">ARM64 APK</a> <small data-apk-recommendation hidden>Recommended for this device</small></li>
+        <li><a href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Universal APK</a></li>
+      </ul>
+    </details>
     <p class="move-requirement">Android 8.0 or later · <a href="demo/">See the demo</a> · <a href="setup/#install-move-alarm">Installation help</a></p>
   </div>
   <a class="move-hero-screen" href="demo/" aria-label="See the Move Alarm walkthrough">
