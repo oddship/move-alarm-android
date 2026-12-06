@@ -3,7 +3,7 @@ base_path = "/move-alarm-android"
 
 [[links]]
 title = "Download"
-url = "https://github.com/oddship/move-alarm-android/releases"
+url = "https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk"
 
 [[links]]
 title = "GitHub"

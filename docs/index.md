@@ -11,7 +11,7 @@ Move Alarm is an Android alarm clock that uses your front camera to count push-u
 Each alarm can use a different challenge and sound. The app runs on Android 8.0 or later.
 
 <div class="hstack">
-  <a class="button large" href="https://github.com/oddship/move-alarm-android/releases">Download APK</a>
+  <a class="button large" href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Download APK</a>
   <a class="button outline large" href="setup/">Set up an alarm</a>
 </div>
 

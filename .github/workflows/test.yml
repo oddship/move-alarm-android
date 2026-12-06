@@ -17,4 +17,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
+          cache: gradle
+      - name: Lint and build
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/gradle.log"
+          for delay in 15 30 0; do
+            if ./gradlew --no-daemon :app:lintDebug :app:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if [[ "$delay" == 0 ]] || ! grep -qi 'status code 429' "$log"; then
+              exit 1
+            fi
+            echo "Dependency server rate limited the build. Retrying in ${delay}s."
+            sleep "$delay"
+          done

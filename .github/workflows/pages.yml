@@ -5,17 +5,52 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'scripts/link-release-apk.sh'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
+  repository_dispatch:
+    types: [android-apk-published]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  docs:
-    uses: oddship/moat/.github/workflows/build-docs.yml@v0.6.3
-    with:
-      docs_dir: docs
-      moat_version: v0.6.3
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Build the docs with a direct release download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate 'repos/oddship/move-alarm-android/releases?per_page=100' |
+            scripts/link-release-apk.sh
+          go install github.com/oddship/moat@v0.7.0
+          "$(go env GOPATH)/bin/moat" build docs/ _site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

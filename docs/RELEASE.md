@@ -46,11 +46,11 @@ To also check a tag against the built version, pass it as the second argument, s
 
 ## Documentation
 
-Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.6.3:
+Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.7.0:
 
 ```sh
 moat build docs/ _site/
 moat serve _site/
 ```
 
-GitHub Pages deploys docs changes on `main`. The repository's **Settings → Pages** publishing source must be **GitHub Actions**.
+GitHub Pages deploys docs changes on `main` and refreshes the direct APK link after a release. The repository's **Settings → Pages** publishing source must be **GitHub Actions**.

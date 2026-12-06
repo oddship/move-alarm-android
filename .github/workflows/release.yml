@@ -35,6 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Resolve version tag
         id: version
         run: |
@@ -104,3 +105,8 @@ jobs:
             gh release create "$TAG" "dist/$APK_NAME" "dist/$APK_NAME.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag --title "Move Alarm $TAG" --generate-notes "${options[@]}"
           fi
+
+      - name: Refresh documentation download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/dispatches" --method POST -f event_type=android-apk-published
