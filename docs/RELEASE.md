@@ -2,7 +2,7 @@
 
 ## Cut a version
 
-1. Set the new `versionName` in [app/build.gradle](../app/build.gradle) and increase `versionCode`. For example, change version name `1.1` to `1.2` and version code `2` to `3`.
+1. Set the new `versionName` in [app/build.gradle](https://github.com/oddship/move-alarm-android/blob/main/app/build.gradle) and increase `versionCode`. For example, change version name `1.1` to `1.2` and version code `2` to `3`.
 2. Commit the version change to `main` and push it.
 3. Tag that commit with the matching version and push the tag.
 
@@ -11,7 +11,7 @@ git tag -a v1.2 -m "Move Alarm v1.2"
 git push origin v1.2
 ```
 
-The [release workflow](../.github/workflows/release.yml) runs lint, builds the APK, verifies its signature and alignment, and checks `versionName` against the tag. It publishes the APK and its SHA-256 checksum to [GitHub Releases](../../../releases). Running the workflow on a branch builds a preview artifact without creating a release. A failed run can be restarted from GitHub Actions. An existing APK for that tag is left in place.
+The [release workflow](https://github.com/oddship/move-alarm-android/actions/workflows/release.yml) runs lint, builds the APK, verifies its signature and alignment, and checks `versionName` against the tag. It publishes the APK and its SHA-256 checksum to [GitHub Releases](https://github.com/oddship/move-alarm-android/releases). Running the workflow on a branch builds a preview artifact without creating a release. A failed run can be restarted from GitHub Actions. An existing APK for that tag is left in place.
 
 ## Signing
 
@@ -37,3 +37,14 @@ scripts/build-release.sh dist
 ```
 
 To also check a tag against the built version, pass it as the second argument, such as `scripts/build-release.sh dist v1.1`.
+
+## Documentation
+
+Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.6.3:
+
+```sh
+moat build docs/ _site/
+moat serve _site/
+```
+
+GitHub Pages deploys docs changes on `main`. The repository's **Settings → Pages** publishing source must be **GitHub Actions**.
