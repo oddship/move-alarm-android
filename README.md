@@ -12,7 +12,7 @@ Move Alarm is an Android 8.0+ alarm clock that uses the front camera to count ex
   <a href="https://oddship.github.io/move-alarm-android/demo/"><img src="docs/_static/screenshots/challenge-picker.webp" width="220" alt="Challenge picker with push-ups, jumping jacks, and dance"></a>
 </p>
 
-Screenshots from Move Alarm v1.1.2. [Open the walkthrough and try the pose overlay illustration](https://oddship.github.io/move-alarm-android/demo/).
+Screenshots from Move Alarm v1.1.2. [Open the walkthrough and try the illustrated exercise poses](https://oddship.github.io/move-alarm-android/demo/).
 
 ## Get started
 

@@ -113,10 +113,8 @@ main .container:has(.move-hero) > .page-actions {
 
 .move-preview-screens {
   position: relative;
-  max-width: 20rem;
   overflow: hidden;
-  margin-top: .75rem;
-  border-radius: 1rem;
+  border-radius: .75rem;
 }
 
 .move-preview-screens img {
@@ -148,7 +146,18 @@ main .container:has(.move-hero) > .page-actions {
   stroke-width: 1.5;
 }
 
-#pose-off:checked ~ .move-preview-screens .move-pose-on {
+.move-pose-example {
+  margin: 1.5rem 0;
+}
+
+.move-pose-labels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  text-align: center;
+}
+
+#pose-off:checked ~ .move-pose-example .move-pose-on {
   display: none;
 }
 

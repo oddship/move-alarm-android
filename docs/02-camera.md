@@ -7,6 +7,8 @@ description: Frame your push-ups, jumping jacks, or dance and troubleshoot the r
 
 Start in **Practice** from the alarm editor. Tap **Start camera**, set your phone where you can read the counter, and check the framing before you move.
 
+[See illustrated examples for all three challenges](../demo/#try-the-pose-overlay).
+
 ## Where to put your phone
 
 ### Push-ups
