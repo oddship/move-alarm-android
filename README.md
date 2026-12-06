@@ -19,7 +19,7 @@ Screenshots captured on an Android emulator with sample alarms.
 - In the editor, set the time, challenge, target, and sound. Use **Practice** to check framing before arming. **Choose audio file** lets you pick a file available through Android's document picker. The built-in tone starts immediately and continues if the file is unavailable. A selected track loops at alarm volume while the challenge is active.
 - Allow **Alarms & reminders** and notifications when prompted. On supported Android versions, enable full-screen alerts to have the challenge open from the lock screen. You can also tap the ringing notification.
 - Tap **Start camera**. The full-screen preview shows a large counter and exercise cue. **Pose overlay** switches the confidence-filtered joint markers and lines on or off. This preference carries over between practice and alarm challenges.
-- Reach the target to silence the alarm. **Stop alarm** asks for confirmation if you need to stop early. Ringing times out after ten minutes. Simultaneous alarms queue, with each alarm keeping its own challenge and sound.
+- Reach the target to silence the alarm. **Alarm help** offers an emergency stop. Hold for five seconds and release, or type `STOP` and confirm. Ringing times out after ten minutes. Simultaneous alarms queue, with each alarm keeping its own challenge and sound.
 
 | Challenge | Camera setup |
 | --- | --- |

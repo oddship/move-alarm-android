@@ -8,4 +8,4 @@
 
 Tap an alarm time to edit it. Use its switch to enable or disable it. Alarms that ring at the same time queue, and each keeps its own challenge and sound. After reboot, future alarms are restored after the phone is unlocked.
 
-**Stop alarm** is available with confirmation when you need to stop early. Ringing also stops after ten minutes.
+**Alarm help** offers an emergency stop if you cannot do the challenge. Hold for five seconds and release, or type `STOP` and confirm. Ringing also stops after ten minutes.

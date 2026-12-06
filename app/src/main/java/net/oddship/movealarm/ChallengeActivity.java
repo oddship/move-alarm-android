@@ -72,6 +72,7 @@ public final class ChallengeActivity extends ComponentActivity {
     private ProgressBar meter;
     private Button start;
     private Button leave;
+    private AlertDialog emergencyDialog;
     private ProcessCameraProvider provider;
     private PoseDetector detector;
     private ImageAnalysis analysis;
@@ -140,6 +141,7 @@ public final class ChallengeActivity extends ComponentActivity {
 
     @Override protected void onPause() {
         handler.removeCallbacks(ringCheck);
+        closeEmergencyDialog();
         if (counter != null) counter.pauseTracking();
         if (overlay != null) overlay.clear();
         super.onPause();
@@ -225,19 +227,18 @@ public final class ChallengeActivity extends ComponentActivity {
         updateToggle();
         controls.addView(poseToggle, new LinearLayout.LayoutParams(0, -2, 1));
 
-        leave = Ui.button(this, practice ? "Back" : "Stop alarm", false);
+        leave = Ui.button(this, practice ? "Back" : "Alarm help", false);
         leave.setOnClickListener(v -> {
             if (completed && !practice && store.active() != null) {
                 startActivity(RingService.challenge(this, store.active().token()));
                 return;
             }
             if (practice || completed || !isRinging()) { finish(); return; }
-            new AlertDialog.Builder(this).setTitle("Stop without exercise?")
-                    .setNegativeButton("Keep ringing", null)
-                    .setPositiveButton("Stop alarm", (dialog, which) -> {
-                        dismissAlarm();
-                        showStopped("Alarm stopped");
-                    }).show();
+            emergencyDialog = EmergencyStopDialog.show(this, () -> {
+                if (!isRinging() || completed) return;
+                dismissAlarm();
+                showStopped("Alarm stopped");
+            });
         });
         LinearLayout.LayoutParams leaveParams = new LinearLayout.LayoutParams(0, -2, 1);
         leaveParams.setMarginStart(Ui.dp(this, 7));
@@ -412,8 +413,15 @@ public final class ChallengeActivity extends ComponentActivity {
         else startService(service);
     }
 
+    private void closeEmergencyDialog() {
+        if (emergencyDialog == null) return;
+        emergencyDialog.dismiss();
+        emergencyDialog = null;
+    }
+
     private void showStopped(String text) {
         completed = true;
+        closeEmergencyDialog();
         handler.removeCallbacks(ringCheck);
         message(text);
         closeCamera();

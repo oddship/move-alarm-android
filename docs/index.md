@@ -6,7 +6,7 @@ description: An Android alarm clock with camera-tracked exercise challenges.
 
 # Move Alarm
 
-Move Alarm is an Android alarm clock that uses your front camera to count push-ups, jumping jacks, or seconds of dance. Choose a target and the alarm rings until you finish the challenge or stop it manually.
+Move Alarm is an Android alarm clock that uses your front camera to count push-ups, jumping jacks, or seconds of dance. Choose a target and the alarm rings until you finish the challenge or use the emergency stop.
 
 Each alarm can use a different challenge and sound. The app runs on Android 8.0 or later.
 
