@@ -1,0 +1,1 @@
+The emulator camera in challenge.png uses [Mr-yoga-mountain-pose-1.jpg](https://commons.wikimedia.org/wiki/File:Mr-yoga-mountain-pose-1.jpg) by Mr. Yoga, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app preview crops, mirrors, and overlays the photo. The resulting camera screenshot is available under the same license.
