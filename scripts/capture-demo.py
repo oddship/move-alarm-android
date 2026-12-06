@@ -21,7 +21,7 @@ def wait_for(check, message, seconds=60):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         result = check()
-        if result:
+        if result is not None and result is not False:
             return result
         time.sleep(2)
     raise RuntimeError(message)
@@ -37,7 +37,7 @@ def find(label, prefix=False):
     tree = ui()
     if tree is not None:
         for node in tree.iter('node'):
-            text = node.get('text', '')
+            text = node.get('text', '') or node.get('content-desc', '')
             if text.startswith(label) if prefix else text == label:
                 return node
     return None
