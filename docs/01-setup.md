@@ -17,13 +17,14 @@ Updating an existing copy? Install the new APK over it to keep your alarms. If A
 
 If you have no saved alarms, tap **Get started** for a guided setup. You can also tap **Add alarm manually** to open the full editor.
 
-1. Tap the alarm time to change it. Use **Repeat daily** if you want the alarm every day.
+1. Tap the alarm time to change it. Tap **Repeat** for **Once**, **Every day**, **Weekdays**, **Weekends**, or **Choose days**.
 2. Tap the exercise under **Wake-up challenge** to choose push-ups, jumping jacks, or dance. Use **−** and **+** to set the target.
 3. Tap the **Practice** row for your challenge to see the example positions, then tap **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
-4. Under **Alarm sound**, tap **Built-in tone** to change it. Choose a local audio file to use your own music.
-5. Tap **Save alarm** and allow **Alarms & reminders** and notifications if Android asks. If prompted, you can also allow full-screen alerts to open the challenge from the lock screen.
+4. Under **Alarm sound**, tap **Built-in tone** to change it. Use your phone’s default alarm tone or choose a local audio file. Turn **Vibrate** on or off for this alarm.
+5. Under **Alarm details**, add an optional name and description. Both appear when the alarm rings.
+6. Tap **Save alarm** and allow **Alarms & reminders** and notifications if Android asks. If prompted, you can also allow full-screen alerts to open the challenge from the lock screen.
 
-Your chosen audio plays at alarm volume during the challenge. The built-in tone plays if the file is unavailable. Spotify playback requires approval under [Spotify’s Developer Policy](https://developer.spotify.com/policy).
+Your chosen audio plays at alarm volume during the challenge. The built-in tone plays if your selected sound is unavailable. Spotify playback requires approval under [Spotify’s Developer Policy](https://developer.spotify.com/policy).
 
 ## Test it with your phone locked
 

@@ -13,9 +13,13 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -30,14 +34,19 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.List;
+import java.util.StringJoiner;
 import java.util.Locale;
 
 public final class MainActivity extends ComponentActivity {
+    private static final String PHONE_TONE = "Phone default alarm tone";
+
     private enum SetupStep { TIME, CHALLENGE, PRACTICE }
 
     private SetupStep setupStep;
@@ -253,14 +262,20 @@ public final class MainActivity extends ComponentActivity {
         Ui.heading(time);
         details.addView(time);
         Ui.space(details, 5);
-        String repeat = alarm.daily() ? "Daily" : "Once";
+        if (!alarm.name().isEmpty()) {
+            TextView name = Ui.text(this, alarm.name(), 21, Ui.WHITE);
+            Ui.heading(name);
+            details.addView(name);
+        }
+        String repeat = repeatText(alarm.repeatDays());
         details.addView(Ui.text(this, alarm.exercise().title + " · " + alarm.goal() + " "
                 + alarm.exercise().unit, 19, Ui.WHITE));
         String upcoming = alarm.when() > System.currentTimeMillis()
                 ? " · " + Instant.ofEpochMilli(alarm.when()).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) : "";
         details.addView(Ui.text(this, repeat + upcoming, 16, Ui.MUTED));
-        details.setContentDescription("Edit alarm " + time.getText() + ", " + alarm.exercise().title);
+        String name = alarm.name().isEmpty() ? "" : ", " + alarm.name();
+        details.setContentDescription("Edit alarm " + time.getText() + name + ", " + alarm.exercise().title + ", " + repeat);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
         Switch toggle = new Switch(this);
@@ -284,6 +299,7 @@ public final class MainActivity extends ComponentActivity {
         divider(challenge);
         showPractice(challenge);
         showSoundSettings();
+        showDetailsSettings();
 
         if (existing) {
             Ui.space(layout, 12);
@@ -322,7 +338,7 @@ public final class MainActivity extends ComponentActivity {
             case CHALLENGE -> showChallengeSettings();
             case PRACTICE -> {
                 String time = timeText(LocalTime.of(draft.hour(), draft.minute()));
-                String schedule = draft.daily() ? "Daily" : "Once";
+                String schedule = repeatText(draft.repeatDays());
                 layout.addView(Ui.text(this, time + " · " + schedule + " · " + draft.exercise().title
                         + " · " + draft.goal() + " " + draft.exercise().unit, 18, Ui.WHITE));
                 Ui.space(layout, 12);
@@ -330,6 +346,7 @@ public final class MainActivity extends ComponentActivity {
                 Ui.space(layout, 12);
                 showPractice(editorCard());
                 showSoundSettings();
+                showDetailsSettings();
             }
         }
         Ui.space(layout, 16);
@@ -379,24 +396,71 @@ public final class MainActivity extends ComponentActivity {
         changeTime.setPadding(Ui.dp(this, 12), 0, 0, 0);
         timeRow.addView(changeTime);
         makeRowAction(timeRow, "Change alarm time, " + time, () -> new TimePickerDialog(this, (picker, hour, minute) -> {
-            draft = new AlarmStore.Plan(draft.id(), hour, minute, draft.exercise(), draft.goal(),
-                    draft.daily(), draft.when(), draft.audio(), draft.audioName());
+            draft = draft.withClock(hour, minute);
             render();
         }, draft.hour(), draft.minute(), android.text.format.DateFormat.is24HourFormat(this)).show());
         schedule.addView(timeRow);
         divider(schedule);
-        Switch repeat = new Switch(this);
-        int padding = Ui.dp(this, 16);
-        repeat.setText("Repeat daily");
-        repeat.setPadding(padding, Ui.dp(this, 10), padding, Ui.dp(this, 10));
-        repeat.setTextSize(17);
-        repeat.setTextColor(Ui.WHITE);
-        repeat.setMinHeight(Ui.dp(this, 54));
-        repeat.setChecked(draft.daily());
-        repeat.setOnCheckedChangeListener((button, checked) -> draft = new AlarmStore.Plan(draft.id(),
-                draft.hour(), draft.minute(), draft.exercise(), draft.goal(), checked,
-                draft.when(), draft.audio(), draft.audioName()));
-        schedule.addView(repeat, -1, -2);
+        String repeat = repeatText(draft.repeatDays());
+        addSettingRow(schedule, "Repeat", repeat, this::chooseRepeat);
+    }
+
+    private static String repeatText(int repeatDays) {
+        return switch (repeatDays) {
+            case 0 -> "Once";
+            case AlarmStore.EVERY_DAY -> "Every day";
+            case AlarmStore.WEEKDAYS -> "Weekdays";
+            case AlarmStore.WEEKENDS -> "Weekends";
+            default -> {
+                StringJoiner days = new StringJoiner(", ");
+                for (DayOfWeek day : DayOfWeek.values()) {
+                    if ((repeatDays & AlarmStore.dayBit(day)) != 0) {
+                        days.add(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()));
+                    }
+                }
+                yield days.toString();
+            }
+        };
+    }
+
+    private void chooseRepeat() {
+        int[] presets = {0, AlarmStore.EVERY_DAY, AlarmStore.WEEKDAYS, AlarmStore.WEEKENDS};
+        String[] labels = {"Once", "Every day", "Weekdays", "Weekends", "Choose days"};
+        int selected = presets.length;
+        for (int i = 0; i < presets.length; i++) {
+            if (draft.repeatDays() == presets[i]) selected = i;
+        }
+        new AlertDialog.Builder(this).setTitle("Repeat")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (which == presets.length) chooseDays();
+                    else updateRepeat(presets[which]);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void chooseDays() {
+        DayOfWeek[] days = DayOfWeek.values();
+        String[] labels = new String[days.length];
+        boolean[] selected = new boolean[days.length];
+        for (int i = 0; i < days.length; i++) {
+            labels[i] = days[i].getDisplayName(TextStyle.FULL, Locale.getDefault());
+            selected[i] = (draft.repeatDays() & AlarmStore.dayBit(days[i])) != 0;
+        }
+        new AlertDialog.Builder(this).setTitle("Repeat on")
+                .setMultiChoiceItems(labels, selected, (dialog, which, checked) -> selected[which] = checked)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Apply", (dialog, which) -> {
+                    int mask = 0;
+                    for (int i = 0; i < days.length; i++) {
+                        if (selected[i]) mask |= AlarmStore.dayBit(days[i]);
+                    }
+                    updateRepeat(mask);
+                }).show();
+    }
+
+    private void updateRepeat(int mask) {
+        draft = draft.withRepeatDays(mask);
+        render();
     }
 
     private LinearLayout showChallengeSettings() {
@@ -451,11 +515,76 @@ public final class MainActivity extends ComponentActivity {
         sectionTitle("Alarm sound");
         LinearLayout soundCard = editorCard();
         LinearLayout sound = editorRow();
-        String soundName = draft.audio().isEmpty() ? "Built-in tone" : draft.audioName();
+        String soundName = draft.audio().isEmpty() ? "Built-in tone"
+                : draft.audio().equals(RingService.phoneAlarmTone()) ? PHONE_TONE : draft.audioName();
         addRowTitle(sound, soundName, Ui.WHITE);
         addChevron(sound);
         makeRowAction(sound, "Change alarm sound, " + soundName, this::chooseSound);
         soundCard.addView(sound);
+        divider(soundCard);
+
+        Switch vibrate = new Switch(this);
+        int padding = Ui.dp(this, 16);
+        vibrate.setText("Vibrate");
+        vibrate.setTextSize(18);
+        vibrate.setTextColor(Ui.WHITE);
+        vibrate.setPadding(padding, Ui.dp(this, 10), padding, Ui.dp(this, 10));
+        vibrate.setMinHeight(Ui.dp(this, 54));
+        vibrate.setChecked(draft.vibrate());
+        vibrate.setOnCheckedChangeListener((button, checked) -> draft = draft.withVibration(checked));
+        soundCard.addView(vibrate, -1, -2);
+    }
+
+    private void showDetailsSettings() {
+        sectionTitle("Alarm details");
+        LinearLayout card = editorCard();
+        addSettingRow(card, "Name", draft.name().isEmpty() ? "Add a name" : draft.name(),
+                () -> editDetail("Alarm name", draft.name(), false));
+        divider(card);
+        addSettingRow(card, "Description", draft.description().isEmpty() ? "Add a description" : draft.description(),
+                () -> editDetail("Alarm description", draft.description(), true));
+    }
+
+    private void addSettingRow(LinearLayout card, String title, String value, Runnable action) {
+        LinearLayout row = editorRow();
+        LinearLayout labels = Ui.column(this);
+        labels.addView(Ui.text(this, title, 18, Ui.WHITE));
+        TextView summary = Ui.text(this, value, 16, Ui.MUTED);
+        summary.setMaxLines(2);
+        summary.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(summary);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        addChevron(row);
+        makeRowAction(row, title + ", " + value, action);
+        card.addView(row);
+    }
+
+    private void editDetail(String title, String value, boolean multiline) {
+        LinearLayout content = Ui.column(this);
+        int padding = Ui.dp(this, 24);
+        content.setPadding(padding, Ui.dp(this, 8), padding, 0);
+        EditText field = new EditText(this);
+        field.setTextSize(18);
+        field.setSingleLine(!multiline);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
+        field.setHint(multiline ? "Shown when the alarm rings" : "Optional");
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(multiline ? 200 : 60)});
+        field.setText(value);
+        field.setSelection(field.length());
+        content.addView(field, -1, -2);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(content)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Apply", (ignored, which) -> {
+                    String text = field.getText().toString().trim();
+                    draft = multiline ? draft.withDetails(draft.name(), text)
+                            : draft.withDetails(text, draft.description());
+                    render();
+                }).create();
+        field.requestFocus();
+        if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        dialog.show();
     }
 
     private void showSaveButton(LinearLayout page, boolean existing) {
@@ -478,16 +607,16 @@ public final class MainActivity extends ComponentActivity {
                     Exercise exercise = exercises[which];
                     dialog.dismiss();
                     if (exercise == draft.exercise()) return;
-                    draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), exercise,
-                            exercise.defaultGoal, draft.daily(), draft.when(), draft.audio(), draft.audioName());
+                    draft = draft.withChallenge(exercise, exercise.defaultGoal);
                     render();
                 }).setNegativeButton("Cancel", null).show();
     }
 
     private void chooseSound() {
         new AlertDialog.Builder(this).setTitle("Alarm sound")
-                .setItems(new String[]{"Use built-in tone", "Choose audio file"}, (dialog, option) -> {
+                .setItems(new String[]{"Use built-in tone", PHONE_TONE, "Choose audio file"}, (dialog, option) -> {
                     if (option == 0) updateAudio("", "");
+                    else if (option == 1) updateAudio(RingService.phoneAlarmTone(), PHONE_TONE);
                     else chooseAudio.launch(new String[]{"audio/*"});
                 }).setNegativeButton("Cancel", null).show();
     }
@@ -557,8 +686,7 @@ public final class MainActivity extends ComponentActivity {
     private void adjust(int direction, TextView label, Button less, Button more) {
         int step = draft.exercise() == Exercise.DANCE ? 5 : 1;
         int goal = Math.max(step, Math.min(draft.exercise().maxGoal(), draft.goal() + direction * step));
-        draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), draft.exercise(), goal,
-                draft.daily(), draft.when(), draft.audio(), draft.audioName());
+        draft = draft.withChallenge(draft.exercise(), goal);
         updateGoal(label, less, more);
     }
 
@@ -585,8 +713,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void updateAudio(String uri, String name) {
-        draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), draft.exercise(), draft.goal(),
-                draft.daily(), draft.when(), uri, name);
+        draft = draft.withAudio(uri, name);
         render();
     }
 

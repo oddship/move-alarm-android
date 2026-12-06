@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
@@ -29,35 +30,87 @@ final class AlarmStore {
     static final String EXERCISE = "exercise";
     static final String GOAL = "goal";
 
-    record Plan(String id, int hour, int minute, Exercise exercise, int goal, boolean daily,
-                long when, String audio, String audioName) {
-        static Plan draft() {
-            return new Plan(UUID.randomUUID().toString(), 7, 0, Exercise.PUSH_UP, 5, true, 0, "", "");
+    static final int WEEKDAYS = 0b0011111;
+    static final int WEEKENDS = 0b1100000;
+    static final int EVERY_DAY = WEEKDAYS | WEEKENDS;
+
+    static int dayBit(DayOfWeek day) { return 1 << (day.getValue() - 1); }
+
+    record Plan(String id, int hour, int minute, Exercise exercise, int goal, int repeatDays,
+                long when, String audio, String audioName, String name, String description, boolean vibrate) {
+        Plan {
+            repeatDays &= EVERY_DAY;
         }
 
-        long nextTime() {
-            ZonedDateTime now = ZonedDateTime.now();
-            LocalDate date = now.toLocalDate();
+        static Plan draft() {
+            return new Plan(UUID.randomUUID().toString(), 7, 0, Exercise.PUSH_UP, 5, EVERY_DAY,
+                    0, "", "", "", "", false);
+        }
+
+        boolean repeats() { return repeatDays != 0; }
+
+        long nextTime() { return nextTime(ZonedDateTime.now()); }
+
+        long nextTime(ZonedDateTime now) {
+            LocalDate today = now.toLocalDate();
             LocalTime time = LocalTime.of(hour, minute);
-            ZonedDateTime candidate = date.atTime(time).atZone(now.getZone());
-            if (!candidate.isAfter(now)) candidate = date.plusDays(1).atTime(time).atZone(now.getZone());
-            return candidate.toInstant().toEpochMilli();
+            for (int offset = 0; offset <= 7; offset++) {
+                LocalDate date = today.plusDays(offset);
+                if (repeats() && (repeatDays & dayBit(date.getDayOfWeek())) == 0) continue;
+                ZonedDateTime candidate = date.atTime(time).atZone(now.getZone());
+                if (candidate.isAfter(now)) return candidate.toInstant().toEpochMilli();
+            }
+            throw new IllegalStateException("No upcoming alarm day");
         }
 
         Plan withTime(long time) {
-            return new Plan(id, hour, minute, exercise, goal, daily, time, audio, audioName);
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, time,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withClock(int hour, int minute) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withRepeatDays(int repeatDays) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withChallenge(Exercise exercise, int goal) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withAudio(String audio, String audioName) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withDetails(String name, String description) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
+        }
+
+        Plan withVibration(boolean vibrate) {
+            return new Plan(id, hour, minute, exercise, goal, repeatDays, when,
+                    audio, audioName, name, description, vibrate);
         }
 
         JSONObject json() throws JSONException {
             return new JSONObject().put(ID, id).put("hour", hour).put("minute", minute)
-                    .put(EXERCISE, exercise.name()).put(GOAL, goal).put("daily", daily)
-                    .put(WHEN, when).put("audio", audio).put("audioName", audioName);
+                    .put(EXERCISE, exercise.name()).put(GOAL, goal).put("repeatDays", repeatDays)
+                    .put(WHEN, when).put("audio", audio).put("audioName", audioName)
+                    .put("name", name).put("description", description).put("vibrate", vibrate);
         }
 
         static Plan read(JSONObject data) throws JSONException {
+            int repeatDays = data.optInt("repeatDays", data.optBoolean("daily") ? EVERY_DAY : 0);
             return new Plan(data.getString(ID), data.getInt("hour"), data.getInt("minute"),
-                    Exercise.parse(data.getString(EXERCISE)), data.getInt(GOAL), data.getBoolean("daily"),
-                    data.getLong(WHEN), data.optString("audio"), data.optString("audioName"));
+                    Exercise.parse(data.getString(EXERCISE)), data.getInt(GOAL), repeatDays,
+                    data.getLong(WHEN), data.optString("audio"), data.optString("audioName"),
+                    data.optString("name"), data.optString("description"), data.optBoolean("vibrate"));
         }
     }
 
@@ -101,15 +154,15 @@ final class AlarmStore {
         if (prefs.contains("hour")) {
             Exercise exercise = Exercise.parse(prefs.getString(EXERCISE, null));
             Plan plan = new Plan("original", prefs.getInt("hour", 7), prefs.getInt("minute", 0),
-                    exercise, prefs.getInt(GOAL, exercise.defaultGoal), prefs.getBoolean("daily", true),
-                    previous, "", "");
+                    exercise, prefs.getInt(GOAL, exercise.defaultGoal), prefs.getBoolean("daily", true) ? EVERY_DAY : 0,
+                    previous, "", "", "", "", false);
             if (previous != 0) {
                 Intent old = new Intent(context, AlarmReceiver.class).setAction(FIRE)
                         .setData(Uri.parse("movealarm://fire/" + previous)).putExtra(WHEN, previous);
                 PendingIntent pending = PendingIntent.getBroadcast(context, 0, old,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE);
                 if (pending != null) manager.cancel(pending);
-                if (previous <= System.currentTimeMillis() && plan.daily()) plan = plan.withTime(plan.nextTime());
+                if (previous <= System.currentTimeMillis() && plan.repeats()) plan = plan.withTime(plan.nextTime());
                 if (plan.when() > System.currentTimeMillis()) register(plan);
                 else plan = plan.withTime(0);
             }
@@ -161,7 +214,7 @@ final class AlarmStore {
         long now = System.currentTimeMillis();
         for (Plan plan : plans()) {
             if (plan.when() == 0) continue;
-            if (!plan.daily() && plan.when() <= now) {
+            if (!plan.repeats() && plan.when() <= now) {
                 save(plan, false);
             } else if (timeChanged || plan.when() <= now) {
                 if (canSchedule()) save(plan, true);
@@ -174,7 +227,7 @@ final class AlarmStore {
     boolean fire(String id, long when) {
         Plan current = find(id);
         if (current == null || when == 0 || current.when() != when) return false;
-        if (!current.daily() || !save(current, true)) save(current, false);
+        if (!current.repeats() || !save(current, true)) save(current, false);
 
         List<Ringing> queue = rings();
         long now = System.currentTimeMillis();

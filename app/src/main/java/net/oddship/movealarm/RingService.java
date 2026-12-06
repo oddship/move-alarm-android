@@ -9,11 +9,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 
 public final class RingService extends Service {
     static final String CHANNEL = "alarm.ringing";
@@ -23,6 +29,11 @@ public final class RingService extends Service {
     private long session;
     private Runnable timeout;
     private MediaPlayer player;
+    private Vibrator vibrator;
+
+    static String phoneAlarmTone() {
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString();
+    }
 
     static Intent challenge(Context context, long token) {
         return new Intent(context, ChallengeActivity.class)
@@ -73,44 +84,84 @@ public final class RingService extends Service {
         long remaining = Math.max(1, RING_LIMIT - ringing.ageMillis());
         timeout = () -> { store.finish(token); refresh(store); };
         handler.postDelayed(timeout, remaining);
+        startVibration(ringing.plan().vibrate());
         startAudio(ringing.plan().audio(), token);
+    }
+
+    private void startVibration(boolean enabled) {
+        stopVibration();
+        if (!enabled) return;
+        if (Build.VERSION.SDK_INT >= 31) vibrator = getSystemService(VibratorManager.class).getDefaultVibrator();
+        else vibrator = getSystemService(Vibrator.class);
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        VibrationEffect pattern = VibrationEffect.createWaveform(new long[]{0, 550, 700}, 0);
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(pattern, new VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM).build());
+        } else {
+            vibrator.vibrate(pattern, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        }
+    }
+
+    private void stopVibration() {
+        if (vibrator != null) {
+            vibrator.cancel();
+            vibrator = null;
+        }
     }
 
     private void startAudio(String audioUri, long token) {
         releasePlayer();
-        AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
-        player = MediaPlayer.create(this, R.raw.rise, attributes, 0);
-        if (player != null) playLoop(player);
+        if (audioUri.isEmpty() || !audioUri.equals(phoneAlarmTone())) startBuiltIn();
         if (audioUri.isEmpty()) return;
+        // Give the system tone a chance to start before using the built-in fallback.
+        handler.postDelayed(() -> {
+            if (session == token && player == null) startBuiltIn();
+        }, 2000);
         Thread loader = new Thread(() -> {
             MediaPlayer selected = new MediaPlayer();
             try {
-                selected.setAudioAttributes(attributes);
+                selected.setAudioAttributes(alarmAudio());
                 selected.setDataSource(getApplicationContext(), Uri.parse(audioUri));
                 selected.prepare();
             } catch (java.io.IOException | RuntimeException unavailable) {
                 selected.release();
+                handler.post(() -> { if (session == token && player == null) startBuiltIn(); });
                 return;
             }
             handler.post(() -> {
                 if (session != token) { selected.release(); return; }
                 selected.setOnErrorListener((failed, what, extra) -> {
-                    if (player == failed) startAudio("", token);
+                    if (player == failed) replaceWithBuiltIn();
                     return true;
                 });
-                MediaPlayer tone = player;
                 try {
                     playLoop(selected);
+                    releasePlayer();
                     player = selected;
-                    if (tone != null) tone.release();
                 } catch (RuntimeException error) {
                     selected.release();
+                    if (player == null) startBuiltIn();
                 }
             });
         }, "Alarm audio");
         loader.setDaemon(true);
         loader.start();
+    }
+
+    private AudioAttributes alarmAudio() {
+        return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    }
+
+    private void startBuiltIn() {
+        player = MediaPlayer.create(this, R.raw.rise, alarmAudio(), 0);
+        if (player != null) playLoop(player);
+    }
+
+    private void replaceWithBuiltIn() {
+        releasePlayer();
+        startBuiltIn();
     }
 
     private void playLoop(MediaPlayer sound) {
@@ -128,6 +179,7 @@ public final class RingService extends Service {
         session = 0;
         if (timeout != null) handler.removeCallbacks(timeout);
         releasePlayer();
+        stopVibration();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

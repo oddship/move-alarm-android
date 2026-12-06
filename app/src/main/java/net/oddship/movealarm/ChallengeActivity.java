@@ -123,7 +123,7 @@ public final class ChallengeActivity extends ComponentActivity {
             }
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        buildScreen();
+        buildScreen(!practice && valid ? plan : null);
         updateScore(exercise == Exercise.DANCE ? progress / 1000 : progress);
         if (completed || !valid) showStopped(completed ? "Challenge complete" : "Alarm ended");
         else if (restored && state.getBoolean("cameraStarted") && hasCameraPermission()) {
@@ -167,7 +167,7 @@ public final class ChallengeActivity extends ComponentActivity {
                 && active.ageMillis() < RingService.RING_LIMIT;
     }
 
-    private void buildScreen() {
+    private void buildScreen(AlarmStore.Plan plan) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(Ui.BG);
         previewView = new PreviewView(this);
@@ -187,10 +187,23 @@ public final class ChallengeActivity extends ComponentActivity {
         top.setGravity(Gravity.CENTER_HORIZONTAL);
         top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xeb1a1614, 0xb51a1614, 0x001a1614}));
-        TextView heading = Ui.text(this, exercise.title, 27, Ui.WHITE);
+        boolean named = plan != null && !plan.name().isEmpty();
+        TextView heading = Ui.text(this, named ? plan.name() : exercise.title, 27, Ui.WHITE);
         Ui.heading(heading);
         heading.setGravity(Gravity.CENTER);
-        top.addView(heading);
+        top.addView(heading, -1, -2);
+        if (plan != null && !plan.description().isEmpty()) {
+            Ui.space(top, 4);
+            TextView description = Ui.text(this, plan.description(), 18, Ui.WHITE);
+            description.setGravity(Gravity.CENTER);
+            top.addView(description, -1, -2);
+        }
+        if (named) {
+            Ui.space(top, 4);
+            TextView challenge = Ui.text(this, exercise.title, 18, Ui.MUTED);
+            challenge.setGravity(Gravity.CENTER);
+            top.addView(challenge, -1, -2);
+        }
         Ui.space(top, 5);
         score = Ui.text(this, "", 61, Ui.ACCENT);
         score.setMaxLines(1);
