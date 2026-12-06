@@ -1,0 +1,63 @@
+name: Capture Android demo
+
+on:
+  push:
+    branches: [docs/capture-demo]
+    paths:
+      - '.github/workflows/capture-demo.yml'
+      - 'scripts/capture-demo.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Prepare emulator and camera sample
+        run: |
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          curl --fail --location --retry 3 'https://upload.wikimedia.org/wikipedia/commons/5/53/Mr-yoga-mountain-pose-1.jpg' --output demo-camera.jpg
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front imagefile:${{ github.workspace }}/demo-camera.jpg
+          script: python3 scripts/capture-demo.py app/build/outputs/apk/debug/app-debug.apk demo-screens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-screens
+          path: demo-screens
+          if-no-files-found: error
+
+  save:
+    needs: capture
+    if: github.ref == 'refs/heads/docs/capture-demo'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: docs/capture-demo
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-screens
+          path: docs/_static/screenshots
+      - run: |
+          git add docs/_static/screenshots
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: capture Move Alarm demo screens'
+            git push origin HEAD:refs/heads/docs/capture-demo
+          fi
