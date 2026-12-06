@@ -15,7 +15,9 @@ Updating an existing copy? Install the new APK over it to keep your alarms. If A
 
 ## Set a time, challenge, and sound
 
-1. Tap **Add alarm**, then tap the time to change it. Use **Repeat daily** if you want the alarm every day.
+If you have no saved alarms, tap **Get started** for a guided setup. You can also tap **Add alarm manually** to open the full editor.
+
+1. Tap the alarm time to change it. Use **Repeat daily** if you want the alarm every day.
 2. Tap the exercise under **Wake-up challenge** to choose push-ups, jumping jacks, or dance. Use **−** and **+** to set the target.
 3. Tap the **Practice** row for your challenge to see the example positions, then tap **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
 4. Under **Alarm sound**, tap **Built-in tone** to change it. Choose a local audio file to use your own music.

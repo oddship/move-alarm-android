@@ -38,6 +38,9 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends ComponentActivity {
+    private enum SetupStep { TIME, CHALLENGE, PRACTICE }
+
+    private SetupStep setupStep;
     private AlarmStore store;
     private UpdateFlow updates;
     private AlarmStore.Plan draft;
@@ -70,11 +73,13 @@ public final class MainActivity extends ComponentActivity {
         if (state != null) {
             draft = restorePlan(state.getString("draft"));
             pending = restorePlan(state.getString("pending"));
+            String step = state.getString("setup_step");
+            if (draft != null && step != null) setupStep = SetupStep.valueOf(step);
         }
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (draft == null) finish();
-                else { draft = null; render(); }
+                else goBackFromEditor();
             }
         });
         render();
@@ -104,6 +109,7 @@ public final class MainActivity extends ComponentActivity {
         try {
             if (draft != null) state.putString("draft", draft.json().toString());
             if (pending != null) state.putString("pending", pending.json().toString());
+            if (setupStep != null) state.putString("setup_step", setupStep.name());
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -118,7 +124,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void render() {
-        String screen = draft == null ? "alarms" : draft.id();
+        String screen = draft == null ? "alarms" : draft.id() + ":" + setupStep;
         int previousScroll = currentScroll != null && screen.equals(currentScreen)
                 ? currentScroll.getScrollY() : 0;
         LinearLayout page = Ui.column(this);
@@ -135,7 +141,9 @@ public final class MainActivity extends ComponentActivity {
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
 
-        if (draft == null) showAlarms(); else showEditor(page);
+        if (draft == null) showAlarms();
+        else if (setupStep == null) showEditor(page);
+        else showSetup(page);
         if (previousScroll > 0) scroll.post(() -> scroll.scrollTo(0, previousScroll));
     }
 
@@ -144,11 +152,16 @@ public final class MainActivity extends ComponentActivity {
         Ui.heading(brand);
         layout.addView(brand);
         Ui.space(layout, 16);
-        Button add = Ui.button(this, "+  Add alarm", true);
-        add.setOnClickListener(v -> { draft = AlarmStore.Plan.draft(); render(); });
-        layout.addView(add, -1, Ui.dp(this, 56));
-
+        List<AlarmStore.Plan> alarms = store.plans();
         AlarmStore.Ringing ringing = store.active();
+        if (alarms.isEmpty() && ringing == null) {
+            showEmptyAlarms();
+        } else {
+            Button add = Ui.button(this, "+  Add alarm", true);
+            add.setOnClickListener(v -> startAlarm(null));
+            layout.addView(add, -1, Ui.dp(this, 56));
+        }
+
         if (ringing != null) {
             Ui.space(layout, 10);
             Button open = Ui.button(this, "Open ringing alarm", false);
@@ -156,11 +169,7 @@ public final class MainActivity extends ComponentActivity {
             layout.addView(open, -1, -2);
         }
 
-        List<AlarmStore.Plan> alarms = store.plans();
-        Ui.space(layout, 14);
-        if (alarms.isEmpty()) {
-            layout.addView(Ui.text(this, "No alarms set", 21, Ui.MUTED));
-        }
+        if (!alarms.isEmpty()) Ui.space(layout, 14);
         boolean enabled = false;
         for (AlarmStore.Plan alarm : alarms) {
             enabled |= alarm.when() != 0;
@@ -182,6 +191,50 @@ public final class MainActivity extends ComponentActivity {
             checkUpdates.setOnClickListener(v -> updates.check(true));
             layout.addView(checkUpdates);
         }
+    }
+
+    private void showEmptyAlarms() {
+        LinearLayout card = editorCard();
+        int inset = Ui.dp(this, 18);
+        card.setPadding(inset, inset, inset, inset);
+
+        TextView title = Ui.text(this, "Set your first alarm", 27, Ui.WHITE);
+        Ui.heading(title);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+        card.addView(title);
+        Ui.space(card, 8);
+        card.addView(Ui.text(this, "Pick a wake-up time and a movement challenge. Try it before you save.", 17, Ui.MUTED));
+        Ui.space(card, 18);
+
+        Button start = Ui.button(this, "Get started", true);
+        start.setOnClickListener(v -> startAlarm(SetupStep.TIME));
+        card.addView(start, -1, -2);
+
+        Ui.space(card, 6);
+        Button manual = quietButton("Add alarm manually");
+        manual.setOnClickListener(v -> startAlarm(null));
+        card.addView(manual, -1, -2);
+    }
+
+    private void startAlarm(SetupStep step) {
+        draft = AlarmStore.Plan.draft();
+        setupStep = step;
+        render();
+    }
+
+    private void leaveEditor() {
+        draft = null;
+        setupStep = null;
+        render();
+    }
+
+    private void goBackFromEditor() {
+        if (setupStep == null || setupStep == SetupStep.TIME) {
+            leaveEditor();
+            return;
+        }
+        setupStep = SetupStep.values()[setupStep.ordinal() - 1];
+        render();
     }
 
     private void showAlarm(AlarmStore.Plan alarm) {
@@ -224,20 +277,94 @@ public final class MainActivity extends ComponentActivity {
 
     private void showEditor(LinearLayout page) {
         boolean existing = store.find(draft.id()) != null;
+        editorHeader(existing ? "Edit alarm" : "New alarm");
+        showSchedule();
+        sectionTitle("Wake-up challenge");
+        LinearLayout challenge = showChallengeSettings();
+        divider(challenge);
+        showPractice(challenge);
+        showSoundSettings();
+
+        if (existing) {
+            Ui.space(layout, 12);
+            Button delete = quietButton("Delete alarm");
+            delete.setTextColor(0xffefb4aa);
+            delete.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Delete this alarm?")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dialog, which) -> {
+                        store.delete(draft);
+                        leaveEditor();
+                    }).show());
+            layout.addView(delete);
+        }
+        Ui.space(layout, 16);
+        showSaveButton(page, existing);
+    }
+
+    private void showSetup(LinearLayout page) {
+        editorHeader("First alarm");
+        TextView step = Ui.text(this, "Step " + (setupStep.ordinal() + 1) + " of " + SetupStep.values().length,
+                15, Ui.MUTED);
+        layout.addView(step);
+        Ui.space(layout, 8);
+        String prompt = switch (setupStep) {
+            case TIME -> "Set your wake-up time";
+            case CHALLENGE -> "Choose a challenge";
+            case PRACTICE -> "Try it before you save";
+        };
+        TextView title = Ui.text(this, prompt, 28, Ui.WHITE);
+        Ui.heading(title);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+        layout.addView(title);
+        Ui.space(layout, 16);
+
+        switch (setupStep) {
+            case TIME -> showSchedule();
+            case CHALLENGE -> showChallengeSettings();
+            case PRACTICE -> {
+                String time = timeText(LocalTime.of(draft.hour(), draft.minute()));
+                String schedule = draft.daily() ? "Daily" : "Once";
+                layout.addView(Ui.text(this, time + " · " + schedule + " · " + draft.exercise().title
+                        + " · " + draft.goal() + " " + draft.exercise().unit, 18, Ui.WHITE));
+                Ui.space(layout, 12);
+                layout.addView(Ui.text(this, "Practice uses the camera with the alarm sound off.", 17, Ui.MUTED));
+                Ui.space(layout, 12);
+                showPractice(editorCard());
+                showSoundSettings();
+            }
+        }
+        Ui.space(layout, 16);
+
+        if (setupStep == SetupStep.PRACTICE) {
+            showSaveButton(page, false);
+        } else {
+            Ui.space(page, 8);
+            Button next = Ui.button(this, "Continue", true);
+            next.setMinimumHeight(Ui.dp(this, 54));
+            next.setOnClickListener(v -> {
+                setupStep = SetupStep.values()[setupStep.ordinal() + 1];
+                render();
+            });
+            page.addView(next, -1, -2);
+        }
+    }
+
+    private void editorHeader(String heading) {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         Button back = quietButton("‹");
         back.setTextSize(30);
-        back.setContentDescription("Back to alarms");
-        back.setOnClickListener(v -> { draft = null; render(); });
+        back.setContentDescription(setupStep == null || setupStep == SetupStep.TIME ? "Back to alarms" : "Previous step");
+        back.setOnClickListener(v -> goBackFromEditor());
         header.addView(back, Ui.dp(this, 48), -2);
-        TextView title = Ui.text(this, existing ? "Edit alarm" : "New alarm", 26, Ui.WHITE);
+        TextView title = Ui.text(this, heading, 26, Ui.WHITE);
         Ui.heading(title);
         title.setPadding(Ui.dp(this, 4), 0, 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         layout.addView(header);
         Ui.space(layout, 14);
+    }
 
+    private void showSchedule() {
         LinearLayout schedule = editorCard();
         LinearLayout timeRow = editorRow();
         LinearLayout clock = Ui.column(this);
@@ -270,8 +397,9 @@ public final class MainActivity extends ComponentActivity {
                 draft.hour(), draft.minute(), draft.exercise(), draft.goal(), checked,
                 draft.when(), draft.audio(), draft.audioName()));
         schedule.addView(repeat, -1, -2);
+    }
 
-        sectionTitle("Wake-up challenge");
+    private LinearLayout showChallengeSettings() {
         LinearLayout challenge = editorCard();
         LinearLayout picker = editorRow();
         addRowTitle(picker, draft.exercise().title, Ui.WHITE);
@@ -306,16 +434,20 @@ public final class MainActivity extends ComponentActivity {
         target.addView(stepper);
         updateGoal(goal, less, more);
         challenge.addView(target);
-        divider(challenge);
+        return challenge;
+    }
 
+    private void showPractice(LinearLayout card) {
         LinearLayout practice = editorRow();
         addRowTitle(practice, "Practice " + draft.exercise().title.toLowerCase(Locale.ROOT), Ui.ACCENT);
         addChevron(practice);
         makeRowAction(practice, "Practice " + draft.exercise().title, () -> startActivity(
                 new Intent(this, ChallengeActivity.class).putExtra(AlarmStore.PRACTICE, true)
                         .putExtra(AlarmStore.EXERCISE, draft.exercise().name()).putExtra(AlarmStore.GOAL, draft.goal())));
-        challenge.addView(practice);
+        card.addView(practice);
+    }
 
+    private void showSoundSettings() {
         sectionTitle("Alarm sound");
         LinearLayout soundCard = editorCard();
         LinearLayout sound = editorRow();
@@ -324,27 +456,15 @@ public final class MainActivity extends ComponentActivity {
         addChevron(sound);
         makeRowAction(sound, "Change alarm sound, " + soundName, this::chooseSound);
         soundCard.addView(sound);
+    }
 
-        if (existing) {
-            Ui.space(layout, 12);
-            Button delete = quietButton("Delete alarm");
-            delete.setTextColor(0xffefb4aa);
-            delete.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Delete this alarm?")
-                    .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dialog, which) -> {
-                        store.delete(draft);
-                        draft = null;
-                        render();
-                    }).show());
-            layout.addView(delete);
-        }
-        Ui.space(layout, 16);
-
+    private void showSaveButton(LinearLayout page, boolean existing) {
         Ui.space(page, 8);
         Button save = Ui.button(this, "Save alarm", true);
         save.setMinimumHeight(Ui.dp(this, 54));
         save.setOnClickListener(v -> {
             if (!existing || draft.when() != 0) requestSave(draft);
-            else { store.save(draft, false); draft = null; render(); }
+            else { store.save(draft, false); leaveEditor(); }
         });
         page.addView(save, -1, -2);
     }
@@ -503,8 +623,7 @@ public final class MainActivity extends ComponentActivity {
         }
         if (!store.save(pending, true)) { abandonPermission(); return; }
         pending = null;
-        draft = null;
-        render();
+        leaveEditor();
         if (Build.VERSION.SDK_INT >= 34 && !store.prefs.getBoolean("askedFullscreen", false)
                 && !getSystemService(NotificationManager.class).canUseFullScreenIntent()) {
             store.prefs.edit().putBoolean("askedFullscreen", true).apply();
