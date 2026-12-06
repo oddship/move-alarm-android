@@ -1,39 +1,21 @@
 ---
 title: Camera guide
-description: Frame your push-ups, jumping jacks, or dance and troubleshoot the rep counter.
+description: Position your phone for push-ups, jumping jacks, and dance.
 ---
 
-# Camera and challenges
+# Set up your camera
 
-Start in **Practice** from the alarm editor. Tap **Start camera**, set your phone where you can read the counter, and check the framing before you move.
+In the alarm editor, tap **Practice**, then **Start camera**. Prop up your phone where you can see the counter and keep the following joints in view.
 
-[See illustrated examples for all three challenges](../demo/#try-the-pose-overlay).
+| Challenge | Phone placement and movement |
+| --- | --- |
+| [Push-ups, front view](../demo/#pose-push-ups-front) | Put the phone low in front of your head. Keep your shoulders, elbows, and hands visible. Lower and press back up for one rep. |
+| [Push-ups, side view](../demo/#pose-push-ups) | Put the phone low beside you. Keep the near shoulder, arm, hip, and ankle in frame. Both angles work automatically. |
+| [Jumping jacks](../demo/#pose-jumping-jacks) | Face the phone and step back until your hands and feet fit at the widest point. Return to arms down and feet together to count a rep. |
+| [Dance](../demo/#pose-dance) | Face the phone with shoulders, hips, and wrists visible. The timer counts up while you move. |
 
-## Where to put your phone
+## If the counter stalls
 
-### Push-ups
+Turn on **Pose overlay** to see which joints the app detects. Step back if joints disappear, try lighting yourself from the front, and follow the movement cue on screen. For push-ups, try the other camera angle if needed.
 
-Bend your elbows to lower down, then press back up to count a rep. Move Alarm handles both camera angles automatically.
-
-- **Facing the camera.** Set the phone low and directly in front of your head. Keep both shoulders, elbows, and hands in frame. Step the phone back far enough to show your feet if your shoulders hide your hips. [See the front view](../demo/#pose-push-ups-front).
-- **Side view.** Set the phone low to one side and keep the near shoulder, arm, hip, and ankle visible. [See the side view](../demo/#pose-push-ups).
-
-### Jumping jacks
-
-Face the phone and step back until your hands and feet fit at the widest part of a jack. Start with your arms down and feet together, jump to hands overhead and feet apart, then return to the start to count a rep.
-
-### Dance
-
-Face the phone with your shoulders, hips, and wrists visible. The timer counts movement and pauses when you stop.
-
-## If the counter doesn't move
-
-- Turn on **Pose overlay**. The dots and lines show the joints the camera can see. The setting carries over from practice to the alarm.
-- If joints disappear, move the phone back or adjust its angle. Light yourself from the front and try again in **Practice**.
-- Follow the cue at the bottom of the screen and complete the full movement. For push-ups, try the other camera angle if one side is hard to frame.
-
-[Try the overlay in the demo →](../demo/#try-the-pose-overlay)
-
-## Camera privacy
-
-Pose detection runs on your phone. Move Alarm does not save or upload camera frames.
+Pose detection runs on your phone. Camera frames are discarded after processing.

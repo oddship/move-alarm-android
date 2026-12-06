@@ -7,26 +7,22 @@ description: Walk through the alarm editor and explore illustrated jumping jacks
 
 <link rel="stylesheet" href="../_static/move-alarm.css">
 
-These screenshots show Move Alarm v1.1.2 running on Android. Start on the alarm list, choose a challenge, then try it in **Practice**. [Jump to exercise examples](#try-the-pose-overlay).
-
-<div class="move-gallery">
-  <figure>
-    <a href="../_static/screenshots/alarms.webp"><img class="move-screen" src="../_static/screenshots/alarms.webp" alt="Three sample alarms with different challenges, targets, and individual switches" width="720" height="1600"></a>
-    <figcaption><strong>Manage alarms</strong><br>Tap a time to edit it or flip the switch to pause it.</figcaption>
-  </figure>
-  <figure>
-    <a href="../_static/screenshots/editor.webp"><img class="move-screen" src="../_static/screenshots/editor.webp" alt="New alarm editor showing repeat daily, the jumping-jack challenge, a target of ten, Practice, and Save alarm" width="720" height="1600" loading="lazy"></a>
-    <figcaption><strong>Set your target</strong><br>Choose the challenge, reps or seconds, and sound.</figcaption>
-  </figure>
-  <figure>
-    <a href="../_static/screenshots/challenge-picker.webp"><img class="move-screen" src="../_static/screenshots/challenge-picker.webp" alt="Challenge picker with Push-ups, Jumping jacks, and Dance" width="720" height="1600" loading="lazy"></a>
-    <figcaption><strong>Choose your movement</strong><br>Each alarm can use a different exercise.</figcaption>
-  </figure>
+<div class="move-first-alarm">
+  <div>
+    <h2>Set an alarm</h2>
+    <ol>
+      <li>Tap <strong>Edit time</strong> and choose the days it should ring.</li>
+      <li>Choose push-ups, jumping jacks, or dance, then set a target.</li>
+      <li>Try <strong>Practice</strong>, then tap <strong>Save alarm</strong>.</li>
+    </ol>
+    <p><a href="../setup/">Read the setup guide</a></p>
+  </div>
+  <a class="move-hero-screen" href="../_static/screenshots/alarm-sheet.webp"><img class="move-screen" src="../_static/screenshots/alarm-sheet.webp" alt="Alarm editor with a large clock, weekday buttons, and a push-up target" width="648" height="1440"></a>
 </div>
 
 ## Try the pose overlay
 
-See the two positions for each exercise below. Switch the joint markers on or off to see what the optional overlay looks like. In the app, turn on **Pose overlay** during **Practice** to check your own framing.
+Toggle the joint markers below. Turn on **Pose overlay** in **Practice** to check your own framing.
 
 <fieldset class="move-preview">
   <legend>Exercise illustrations</legend>
@@ -89,7 +85,7 @@ See the two positions for each exercise below. Switch the joint markers on or of
     </div>
     <figcaption>
       <p class="move-pose-labels"><strong>Top position</strong><strong>Lowered position</strong></p>
-      <p>Place the phone low, directly in front of your head. Keep both shoulders, elbows, and hands in view. Step the phone back if your hands are cut off.</p>
+      <p>Lower your chest and press back up to count a rep.</p>
     </figcaption>
   </figure>
 
@@ -116,4 +112,4 @@ See the two positions for each exercise below. Switch the joint markers on or of
   </figure>
 </fieldset>
 
-[Check where to put your phone](../camera/) or [set up your first alarm](../setup/).
+[See where to put your phone](../camera/).

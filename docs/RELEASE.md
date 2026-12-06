@@ -1,60 +1,46 @@
 ---
 title: Release guide
+description: Build, sign, and publish a Move Alarm release.
 ---
 
-# Android releases
+# Publish a release
 
-## Cut a version
-
-1. Set the new `versionName` in [app/build.gradle](https://github.com/oddship/move-alarm-android/blob/main/app/build.gradle) and increase `versionCode`. For example, change version name `1.1` to `1.2` and version code `2` to `3`.
-2. Commit the version change to `main` and push it.
-3. Tag that commit with the matching version and push the tag.
+1. Update `versionName` and increase `versionCode` in [app/build.gradle](https://github.com/oddship/move-alarm-android/blob/main/app/build.gradle).
+2. Commit and push the change to `main`.
+3. Push a release branch with the matching version. For example, for `versionName '1.1.8'`:
 
 ```sh
-git tag -a v1.2 -m "Move Alarm v1.2"
-git push origin v1.2
+git push origin HEAD:refs/heads/release/v1.1.8
 ```
 
-You can also push a matching release branch and let CI create the tag:
-
-```sh
-git push origin HEAD:refs/heads/release/v1.2
-```
-
-The [release workflow](https://github.com/oddship/move-alarm-android/actions/workflows/release.yml) runs lint, builds the APK, verifies its signature and alignment, and checks `versionName` against the tag. It publishes the APK and its SHA-256 checksum to [GitHub Releases](https://github.com/oddship/move-alarm-android/releases). Running the workflow manually on an ordinary branch builds a preview artifact. A failed run can be restarted from GitHub Actions. An existing APK for that tag is left in place. Signed releases include a universal APK and a smaller ARM64 APK. The release workflow labels each APK with its signing certificate fingerprint so the in-app updater can identify compatible downloads.
+You can also push a matching `v1.1.8` tag. The [release workflow](https://github.com/oddship/move-alarm-android/actions/workflows/release.yml) verifies, signs, and publishes the APKs and SHA-256 checksums. It labels each APK with the signing certificate fingerprint for the in-app updater. A rerun fills missing assets and keeps existing ones.
 
 ## Signing
 
-Set the following repository Actions secrets to sign installable releases with the same key across versions.
+Configure the following GitHub Actions secrets and back up the release key. Keep the same key for every release so users can update in place.
 
 | Secret | Value |
 | --- | --- |
-| `MOVE_ALARM_KEYSTORE_BASE64` | The release keystore encoded as Base64 |
-| `MOVE_ALARM_KEYSTORE_PASSWORD` | The keystore password |
-| `MOVE_ALARM_KEY_ALIAS` | The signing key alias |
-| `MOVE_ALARM_KEY_PASSWORD` | The signing key password |
+| `MOVE_ALARM_KEYSTORE_BASE64` | Base64-encoded release keystore |
+| `MOVE_ALARM_KEYSTORE_PASSWORD` | Keystore password |
+| `MOVE_ALARM_KEY_ALIAS` | Signing key alias |
+| `MOVE_ALARM_KEY_PASSWORD` | Signing key password |
 
-Keep the signing key backed up and use the same key for every release. Android requires a matching signing certificate and a non-decreasing version code to install an update over an existing copy. An existing development APK signed with a different key requires a fresh installation.
+Without signing secrets, tagged builds publish a debug prerelease with a different key. Partial signing configuration fails the build.
 
-With no signing secrets, tagged builds publish an installable `-debug.apk` as a prerelease. CI debug signing keys can differ between runs, so use a release key for in-place upgrades. A partially configured signing set fails the build.
+## Preview locally
 
-## Build a preview locally
-
-With JDK 17, Android SDK 35, and Build Tools 35.0.0 installed:
+Use JDK 17, Android SDK 35, and Build Tools 35.0.0 to build a preview APK. Pass a matching tag as the second argument to check the version.
 
 ```sh
 scripts/build-release.sh dist
 ```
 
-To also check a tag against the built version, pass it as the second argument, such as `scripts/build-release.sh dist v1.1`.
-
-## Documentation
-
-Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.8.1:
+Use [Moat v0.8.1](https://github.com/oddship/moat/releases/tag/v0.8.1) for the docs.
 
 ```sh
 moat build docs/ _site/
 moat serve _site/
 ```
 
-GitHub Pages deploys docs changes on `main` and refreshes the direct APK links after a release. It mirrors the current signed APKs from GitHub Releases after checking their SHA-256 digests. The repository's **Settings → Pages** publishing source must be **GitHub Actions**.
+GitHub Actions publishes the docs on changes to `main` and mirrors the verified APKs after a release. Set **Settings → Pages → Source** to **GitHub Actions**.

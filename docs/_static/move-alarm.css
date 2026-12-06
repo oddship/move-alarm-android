@@ -17,13 +17,6 @@ main .container:has(.move-hero) > .page-actions {
   color: light-dark(#1a1a1a, #fff8ee);
 }
 
-.move-hero .move-name {
-  margin: 0 0 .75rem;
-  color: var(--move-primary);
-  font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  font-weight: 700;
-}
-
 .move-hero h1 {
   margin: 0;
   color: inherit;
@@ -32,7 +25,7 @@ main .container:has(.move-hero) > .page-actions {
   letter-spacing: -.045em;
 }
 
-.move-intro > p:not(.move-name) {
+.move-intro > p {
   margin-block: 1.25rem;
   max-width: 30rem;
   color: var(--move-copy);
@@ -133,27 +126,6 @@ main .container:has(.move-hero) > .page-actions {
   border: 1px solid light-dark(#e7e0d8, #3b332c);
 }
 
-.move-steps {
-  display: grid;
-  gap: .5rem;
-}
-
-.move-gallery {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-block: 1.5rem 2rem;
-}
-
-.move-gallery figure {
-  margin: 0;
-}
-
-.move-gallery figcaption {
-  margin-top: .65rem;
-  overflow-wrap: anywhere;
-}
-
 .move-preview {
   margin-block: 1.25rem;
 }
@@ -226,9 +198,5 @@ main .container:has(.move-hero) > .page-actions {
 
   .move-actions .button {
     padding-inline: 1rem;
-  }
-
-  .move-gallery {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
 }

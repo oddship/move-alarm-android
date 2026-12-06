@@ -7,39 +7,33 @@ description: Install Move Alarm, set a challenge, and test your first alarm.
 
 ## Install Move Alarm
 
-1. On your phone, tap **Download for Android** on the [Move Alarm homepage](../).
-2. Open the downloaded APK. If Android asks, tap **Settings** and allow installs from the browser or file manager you used. Return to the installer and tap **Install**.
-3. Open **Move Alarm**. You can turn off **Allow from this source** again after installation.
+1. Tap **Download for Android** on the [Move Alarm homepage](../#download).
+2. Open the APK. If Android asks, allow installation from your browser or file manager, then return to the installer and tap **Install**.
 
-Updating an existing copy? Install the new APK over it to keep your alarms. If Android reports a signing-key mismatch, note your alarm settings before uninstalling the old copy. Uninstalling removes its saved alarms.
+When updating, install over your existing copy to keep your alarms.
 
-## Set a time, challenge, and sound
+## Set an alarm
 
-If you have no saved alarms, tap **Get started** for a guided setup. You can also tap **Add alarm manually** to open the full editor.
+Open **Get started** for a walkthrough. To go straight to the editor, tap **Add alarm manually** or **Add alarm**.
 
-1. Tap **Edit time** to set the alarm. Tap the days you want it to repeat, or tap **Repeat** for a preset. With no days selected, the alarm rings once.
-2. Tap the exercise under **Wake-up challenge** to choose push-ups, jumping jacks, or dance. Use **−** and **+** to set the target.
-3. Tap the **Practice** row for your challenge to see the example positions, then tap **Start camera**. Allow camera access and step back until the app can see the joints it needs. See the [camera placement guide](../camera/).
-4. Under **Alarm settings**, tap **Alarm sound** to change it. Use your phone’s default alarm tone or choose a local audio file. Turn **Vibrate** on or off for this alarm.
-5. In **Alarm settings**, you can also add a name and description. Both appear when the alarm rings.
-6. Tap **Save alarm** and allow **Alarms & reminders** and notifications if Android asks. If prompted, you can also allow full-screen alerts to open the challenge from the lock screen.
+1. Tap **Edit time**, then tap the days you want. With no days selected, the alarm rings once. Tap **Repeat** for shortcuts such as **Weekdays**.
+2. Choose a **Wake-up challenge** and set the target. Try it in **Practice** to check where to put your phone. [Camera guide](../camera/)
+3. Under **Alarm settings**, choose a sound and turn **Vibrate** on or off. A name and description are optional and appear when the alarm rings.
+4. Tap **Save alarm**. Allow **Alarms & reminders** and notifications if Android asks. Full-screen alerts let the challenge open from the lock screen.
 
-Your chosen audio plays at alarm volume during the challenge. The built-in tone plays if your selected sound is unavailable. Spotify playback requires approval under [Spotify’s Developer Policy](https://developer.spotify.com/policy).
+Choose the built-in tone, your phone’s default alarm sound, or an audio file. If your selected sound is unavailable, the built-in tone plays. Spotify playback is currently unavailable.
 
 ## Test it with your phone locked
 
-Set a test alarm for a minute or two ahead, save it, and lock your phone. When it rings, open the ringing notification if the challenge hasn't appeared automatically. Tap **Start camera** and complete your target to stop the sound. If the alarm doesn't ring, open Move Alarm and tap **Review alarm permissions** if it appears. Check the phone's alarm volume too.
+Set a test alarm a minute or two ahead and lock your phone. When it rings, tap the alarm notification if needed. Tap **Start camera** and complete the challenge.
 
-## Manage your alarms
+If the alarm stays quiet, check your alarm volume and tap **Review alarm permissions** in Move Alarm if it appears. After restarting your phone, unlock it once so Move Alarm can restore your alarms.
 
-Tap an alarm time to edit it. Use the switch to turn an alarm on or off. If two alarms ring at the same time, they run one after the other, each with its own challenge and sound. After a restart, unlock your phone once so the app can restore future alarms.
+## Manage and update
 
-## Update Move Alarm
+- Tap an alarm to edit it. Use its switch to turn it on or off. Alarms set for the same time ring in order.
+- Tap **Check for updates**, then **Download update** when a new version is available. Follow Android’s installation prompt. The download notification shows progress and lets you open the installer.
 
-Move Alarm checks GitHub for updates when you open the app, at most once a day. You can also tap **Check for updates** on the alarm list. Tap **Download update** if a compatible release is available. Allow notifications to see download progress while you’re away from Move Alarm. Tap it when the update is ready, then confirm the installation in Android. On ARM64 phones, Move Alarm downloads the smaller ARM64 APK when available. Android may ask you to allow installs from Move Alarm the first time.
+## Stop an alarm in an emergency
 
-In-place updates require the same signing key. If a prerelease uses a different key, the app shows a link to the GitHub release and explains that a fresh install is required.
-
-## If you need to stop an alarm
-
-Open **Alarm help** during the challenge. Hold **Hold to stop** for five seconds and release, or choose **Type instead**, enter `STOP`, and confirm. Ringing also stops after ten minutes.
+Open **Alarm help**. Hold **Hold to stop** for five seconds and release, or tap **Type instead** and enter `STOP`. Ringing stops automatically after ten minutes.
