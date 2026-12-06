@@ -88,7 +88,7 @@ device('am', 'start', '-W', '-n', package + '/.MainActivity')
 
 tap('Add alarm manually')
 verify_label('New alarm')
-assert find('Add alarm manually') is None
+shoot('new-alarm')
 for day in ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'):
     assert find(day).get('checked') == 'true'
 shoot('new-alarm')

@@ -1,7 +1,7 @@
 name: Verify alarm editor UI
 on:
   push:
-    branches: [verify/alarm-editor-v1.1.8-retry]
+    branches: [verify/alarm-editor-v1.1.8-final]
     paths: ['.github/workflows/verify-alarm-editor.yml', 'scripts/verify-alarm-editor.py']
 permissions:
   contents: write
@@ -48,4 +48,4 @@ jobs:
           PY
           git add docs/_static/screenshots/alarm-sheet.webp
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Capture the new alarm editor'
-          git push origin HEAD:refs/heads/verify/alarm-editor-v1.1.8-retry
+          git push origin HEAD:refs/heads/verify/alarm-editor-v1.1.8-final
