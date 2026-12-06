@@ -36,7 +36,7 @@ jobs:
         run: |
           gh api --paginate 'repos/oddship/move-alarm-android/releases?per_page=100' |
             scripts/link-release-apk.sh
-          go install github.com/oddship/moat@v0.7.0
+          go install github.com/oddship/moat@v0.8.0
           "$(go env GOPATH)/bin/moat" build docs/ _site/
       - uses: actions/upload-pages-artifact@v5
         with:

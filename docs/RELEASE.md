@@ -46,7 +46,7 @@ To also check a tag against the built version, pass it as the second argument, s
 
 ## Documentation
 
-Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.7.0:
+Build the Markdown docs with [Moat](https://github.com/oddship/moat) v0.8.0:
 
 ```sh
 moat build docs/ _site/
