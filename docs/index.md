@@ -5,6 +5,7 @@ description: An Android alarm you turn off with push-ups, jumping jacks, or danc
 ---
 
 <link rel="stylesheet" href="_static/move-alarm.css">
+<script src="_static/apk-options.js" defer></script>
 
 <section class="move-hero" aria-labelledby="move-title">
   <div class="move-intro">
@@ -12,10 +13,11 @@ description: An Android alarm you turn off with push-ups, jumping jacks, or danc
     <h1 id="move-title">An alarm you stop by moving</h1>
     <p>Choose push-ups, jumping jacks, or dance. Move Alarm uses your front camera to track your progress and stops ringing when you hit your target.</p>
     <div class="move-actions">
-      <a class="button large move-download" href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Download APK</a>
-      <a class="button outline large" href="demo/">See the demo</a>
+      <a class="button large move-download" data-apk-universal href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Move-Alarm-v1.1.2-debug.apk">Download APK</a>
+      <a class="button outline large" data-apk-arm64 hidden href="https://github.com/oddship/move-alarm-android/releases/download/v1.1.5/Move-Alarm-v1.1.5-arm64-v8a.apk">Smaller ARM64 APK</a>
     </div>
-    <p class="move-requirement">Android 8.0 or later · <a href="setup/#install-move-alarm">Installation help</a></p>
+    <p class="move-requirement" data-apk-recommendation role="status" hidden>ARM64 recommended for this Android device.</p>
+    <p class="move-requirement">Android 8.0 or later · <a href="demo/">See the demo</a> · <a href="setup/#install-move-alarm">Installation help</a></p>
   </div>
   <a class="move-hero-screen" href="demo/" aria-label="See the Move Alarm walkthrough">
     <img class="move-screen" src="_static/screenshots/editor.webp" alt="Move Alarm editor with a 7:00 AM alarm and a target of ten jumping jacks" width="720" height="1600" fetchpriority="high">

@@ -34,6 +34,11 @@ main .container:has(.move-hero) > .page-actions {
   color: #e3d5c6;
 }
 
+[data-apk-arm64][hidden],
+[data-apk-recommendation][hidden] {
+  display: none;
+}
+
 .move-actions {
   display: flex;
   flex-wrap: wrap;
