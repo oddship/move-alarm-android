@@ -21,7 +21,8 @@ jobs:
           curl -fLsS --retry 3 -O "$root/Move-Alarm-v1.1.2-debug.apk" -O "$root/Move-Alarm-v1.1.2-debug.apk.sha256"
           sha256sum -c Move-Alarm-v1.1.2-debug.apk.sha256
           curl -fLsS --retry 3 'https://upload.wikimedia.org/wikipedia/commons/5/53/Mr-yoga-mountain-pose-1.jpg' -o source.jpg
-          ffmpeg -v error -i source.jpg -vf 'scale=-2:560,pad=960:720:(ow-iw)/2:(oh-ih)/2:0xe6e6e6' -frames:v 1 -q:v 2 camera.jpg
+          # Align the subject with the emulator preview’s mirrored portrait crop.
+          ffmpeg -v error -i source.jpg -vf 'scale=-2:440,pad=960:720:140:160:0xe6e6e6' -frames:v 1 -q:v 2 camera.jpg
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
