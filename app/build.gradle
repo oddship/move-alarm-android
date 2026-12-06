@@ -7,6 +7,7 @@ android {
         applicationId 'net.oddship.movealarm'
         minSdk 26
         targetSdk 35
+        testInstrumentationRunner 'net.oddship.movealarm.UpdateNotificationCheck'
         versionCode 7
         versionName '1.1.5'
     }
