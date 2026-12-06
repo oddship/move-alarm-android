@@ -2,6 +2,17 @@
 
 Move Alarm is an Android 8.0+ alarm clock that uses the front camera to count exercise. Install the updated APK over the previous APK to migrate the existing alarm into the alarm list.
 
+[Documentation](https://oddship.github.io/move-alarm-android/) · [GitHub Releases](../../releases)
+
+## Demo
+
+<p align="center">
+  <img src="docs/_static/screenshots/alarms.png" width="246" alt="Move Alarm listing three sample alarms with individual switches">
+  <img src="docs/_static/screenshots/editor.png" width="246" alt="The alarm editor showing time, exercise, target, and sound options">
+</p>
+
+Screenshots captured on an Android emulator with sample alarms.
+
 ## Set and test an alarm
 
 - On the alarm list, **Add alarm** opens the editor. Tap an existing time to edit it, or use its switch to enable or disable it. Each alarm can ring once or repeat daily.
