@@ -23,13 +23,16 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
+import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.CameraState;
 import androidx.camera.core.ExperimentalGetImage;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
 import androidx.camera.core.UseCaseGroup;
 import androidx.camera.core.ViewPort;
+import androidx.camera.core.ZoomState;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.camera.view.transform.CoordinateTransform;
@@ -43,6 +46,9 @@ import com.google.mlkit.vision.pose.PoseDetection;
 import com.google.mlkit.vision.pose.PoseDetector;
 import com.google.mlkit.vision.pose.PoseLandmark;
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions;
+
+import java.text.NumberFormat;
+import java.util.Locale;
 
 @androidx.annotation.OptIn(markerClass = androidx.camera.view.TransformExperimental.class)
 public final class ChallengeActivity extends ComponentActivity {
@@ -59,6 +65,14 @@ public final class ChallengeActivity extends ComponentActivity {
     private boolean completed;
     private boolean cameraRequested;
     private boolean cameraStarted;
+    private int cameraRequest;
+    private boolean wideFrame;
+    private boolean rearCamera;
+    private boolean canSwitchCamera;
+    private LinearLayout cameraControls;
+    private Button zoomToggle;
+    private Button lensToggle;
+    private Camera camera;
     private long session;
     private Exercise exercise;
     private int goal;
@@ -109,6 +123,8 @@ public final class ChallengeActivity extends ComponentActivity {
         exercise = practice ? Exercise.parse(intent.getStringExtra(AlarmStore.EXERCISE)) : plan.exercise();
         goal = practice ? intent.getIntExtra(AlarmStore.GOAL, exercise.defaultGoal) : plan.goal();
         showPose = store.prefs.getBoolean("showPose", true);
+        wideFrame = store.prefs.getBoolean("wideFrame", false);
+        rearCamera = store.prefs.getBoolean("rearCamera", false);
         imageTransform.setUsingRotationDegrees(true);
         goal = Math.max(1, Math.min(goal, exercise.maxGoal()));
         int progress = restored ? state.getInt("progress") : 0;
@@ -172,7 +188,7 @@ public final class ChallengeActivity extends ComponentActivity {
         screen.setBackgroundColor(Ui.BG);
         previewView = new PreviewView(this);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        updatePreviewScale();
         previewView.setBackgroundColor(Color.BLACK);
         previewView.setVisibility(View.INVISIBLE);
         screen.addView(previewView, new FrameLayout.LayoutParams(-1, -1));
@@ -256,6 +272,19 @@ public final class ChallengeActivity extends ComponentActivity {
         start.setOnClickListener(v -> requestCamera());
         bottom.addView(start, -1, Ui.dp(this, 54));
 
+        cameraControls = new LinearLayout(this);
+        cameraControls.setPadding(0, Ui.dp(this, 8), 0, 0);
+        cameraControls.setVisibility(View.GONE);
+        zoomToggle = Ui.button(this, "Wide frame", false);
+        zoomToggle.setOnClickListener(v -> changeCameraView(!wideFrame, rearCamera));
+        cameraControls.addView(zoomToggle, new LinearLayout.LayoutParams(0, -2, 1));
+        lensToggle = Ui.button(this, "", false);
+        lensToggle.setOnClickListener(v -> changeCameraView(wideFrame, !rearCamera));
+        LinearLayout.LayoutParams lensParams = new LinearLayout.LayoutParams(0, -2, 1);
+        lensParams.setMarginStart(Ui.dp(this, 7));
+        cameraControls.addView(lensToggle, lensParams);
+        bottom.addView(cameraControls, -1, -2);
+
         LinearLayout controls = new LinearLayout(this);
         Ui.space(bottom, 8);
         poseToggle = Ui.button(this, "", false);
@@ -327,21 +356,58 @@ public final class ChallengeActivity extends ComponentActivity {
         else message("Camera access is needed to count the challenge. Unlock the phone if prompted.");
     }
 
+    private void updatePreviewScale() {
+        previewView.setScaleType(wideFrame ? PreviewView.ScaleType.FIT_CENTER : PreviewView.ScaleType.FILL_CENTER);
+    }
+
+    private void changeCameraView(boolean wide, boolean rear) {
+        wideFrame = wide;
+        rearCamera = rear;
+        store.prefs.edit().putBoolean("wideFrame", wide).putBoolean("rearCamera", rear).apply();
+        counter.pauseTracking();
+        closeCamera();
+        updatePreviewScale();
+        connectCamera();
+    }
+
+    private void updateCameraControls(ZoomState zoom) {
+        String text = "Wide frame";
+        if (wideFrame && zoom != null && zoom.getZoomRatio() < 0.99f) {
+            NumberFormat format = NumberFormat.getNumberInstance(Locale.getDefault());
+            format.setMaximumFractionDigits(2);
+            text += " · " + format.format(zoom.getZoomRatio()) + "×";
+        }
+        zoomToggle.setText(text);
+        zoomToggle.setSelected(wideFrame);
+        zoomToggle.setContentDescription(text + (wideFrame ? ", on" : ", off"));
+        Ui.style(zoomToggle, wideFrame);
+        lensToggle.setText(rearCamera ? "Rear camera" : "Front camera");
+        lensToggle.setContentDescription(rearCamera ? "Switch to front camera" : "Switch to rear camera");
+        lensToggle.setVisibility(canSwitchCamera ? View.VISIBLE : View.GONE);
+        cameraControls.setVisibility(View.VISIBLE);
+    }
+
     private void connectCamera() {
         if (cameraStarted || completed) return;
+        int request = ++cameraRequest;
         cameraStarted = true;
         start.setEnabled(false);
-        message("Opening front camera…");
+        message("Opening camera…");
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
-            if (isDestroyed() || completed || isFinishing() || !cameraStarted) return;
+            if (isDestroyed() || completed || isFinishing() || request != cameraRequest) return;
             try {
                 provider = future.get();
                 CameraSelector front = CameraSelector.DEFAULT_FRONT_CAMERA;
-                if (!provider.hasCamera(front)) {
-                    cameraError("This device has no available front camera.");
+                CameraSelector rear = CameraSelector.DEFAULT_BACK_CAMERA;
+                boolean hasFront = provider.hasCamera(front);
+                boolean hasRear = provider.hasCamera(rear);
+                if (!hasFront && !hasRear) {
+                    cameraError("This device has no available camera.");
                     return;
                 }
+                canSwitchCamera = hasFront && hasRear;
+                rearCamera = hasRear && (rearCamera || !hasFront);
                 detector = PoseDetection.getClient(new PoseDetectorOptions.Builder()
                         .setDetectorMode(PoseDetectorOptions.STREAM_MODE).build());
                 ViewPort viewport = previewView.getViewPort();
@@ -355,13 +421,25 @@ public final class ChallengeActivity extends ComponentActivity {
                 previewView.setVisibility(android.view.View.VISIBLE);
                 UseCaseGroup group = new UseCaseGroup.Builder().setViewPort(viewport)
                         .addUseCase(preview).addUseCase(analysis).build();
-                var cameraState = provider.bindToLifecycle(this, front, group).getCameraInfo().getCameraState();
-                cameraState.removeObservers(this);
-                cameraState.observe(this, state -> {
-                    if (cameraStarted && state.getError() != null) {
+                camera = provider.bindToLifecycle(this, rearCamera ? rear : front, group);
+                Camera activeCamera = camera;
+                activeCamera.getCameraInfo().getCameraState().observe(this, state -> {
+                    if (camera != activeCamera) return;
+                    if (state.getError() != null) {
                         cameraError("Camera unavailable. Unlock the phone or try again.");
+                    } else if (wideFrame && state.getType() == CameraState.Type.OPEN) {
+                        ZoomState zoom = activeCamera.getCameraInfo().getZoomState().getValue();
+                        if (zoom != null && zoom.getMinZoomRatio() < 1f) {
+                            activeCamera.getCameraControl().setZoomRatio(zoom.getMinZoomRatio());
+                        }
                     }
                 });
+                if (camera == activeCamera) {
+                    updateCameraControls(activeCamera.getCameraInfo().getZoomState().getValue());
+                    activeCamera.getCameraInfo().getZoomState().observe(this, zoom -> {
+                        if (camera == activeCamera) updateCameraControls(zoom);
+                    });
+                }
                 if (cameraStarted) {
                     start.setVisibility(View.GONE);
                     practiceGuide.setVisibility(View.INVISIBLE);
@@ -486,6 +564,13 @@ public final class ChallengeActivity extends ComponentActivity {
 
     private void closeCamera() {
         cameraStarted = false;
+        cameraRequest++;
+        cameraControls.setVisibility(View.GONE);
+        if (camera != null) {
+            camera.getCameraInfo().getCameraState().removeObservers(this);
+            camera.getCameraInfo().getZoomState().removeObservers(this);
+            camera = null;
+        }
         if (overlay != null) overlay.clear();
         if (analysis != null) analysis.clearAnalyzer();
         if (provider != null && preview != null && analysis != null) provider.unbind(preview, analysis);

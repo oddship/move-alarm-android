@@ -14,6 +14,12 @@ In the alarm editor, tap **Practice**, then **Start camera**. Prop up your phone
 | [Jumping jacks](../demo/#pose-jumping-jacks) | Face the phone and step back until your hands and feet fit at the widest point. Return to arms down and feet together to count a rep. |
 | [Dance](../demo/#pose-dance) | Face the phone with shoulders, hips, and wrists visible. The timer counts up while you move. |
 
+## Fit in the frame from closer up
+
+After you tap **Start camera**, toggle **Wide frame** to see the whole camera image. When the selected camera supports zooming out, Move Alarm uses its widest zoom and displays the ratio, such as **0.5×**. Tap **Front camera** to try the rear camera if you need more room, then turn the phone around so that lens faces you.
+
+Move Alarm remembers both choices for practice and alarms. Tap **Wide frame** again to return to the full-screen view.
+
 ## If the counter stalls
 
 Turn on **Pose overlay** to see which joints the app detects. Step back if joints disappear, try lighting yourself from the front, and follow the movement cue on screen. For push-ups, try the other camera angle if needed.
