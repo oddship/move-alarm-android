@@ -71,6 +71,11 @@ final class Ui {
                 surface(context, fill, line, 16), null));
     }
 
+    static RippleDrawable ripple(Context c) {
+        return new RippleDrawable(ColorStateList.valueOf(0x28eaa221), null,
+                surface(c, Color.WHITE, Color.TRANSPARENT, 12));
+    }
+
     static LinearLayout column(Context c) {
         LinearLayout view = new LinearLayout(c);
         view.setOrientation(LinearLayout.VERTICAL);

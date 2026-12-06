@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -100,16 +102,21 @@ public final class MainActivity extends ComponentActivity {
         String screen = draft == null ? "alarms" : draft.id();
         int previousScroll = currentScroll != null && screen.equals(currentScreen)
                 ? currentScroll.getScrollY() : 0;
+        LinearLayout page = Ui.column(this);
+        page.setBackgroundColor(Ui.BG);
+        Ui.setInsets(page, 20, 10);
+
         ScrollView scroll = new ScrollView(this);
         currentScroll = scroll;
         currentScreen = screen;
-        scroll.setBackgroundColor(Ui.BG);
-        scroll.setClipToPadding(false);
-        Ui.setInsets(scroll, 20, 14);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
         layout = Ui.column(this);
         scroll.addView(layout);
-        setContentView(scroll);
-        if (draft == null) showAlarms(); else showEditor();
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
+
+        if (draft == null) showAlarms(); else showEditor(page);
         if (previousScroll > 0) scroll.post(() -> scroll.scrollTo(0, previousScroll));
     }
 
@@ -191,107 +198,113 @@ public final class MainActivity extends ComponentActivity {
         layout.addView(row, -1, -2);
     }
 
-    private void showEditor() {
+    private void showEditor(LinearLayout page) {
         boolean existing = store.find(draft.id()) != null;
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = Ui.button(this, "‹", false);
+        Button back = quietButton("‹");
+        back.setTextSize(30);
         back.setContentDescription("Back to alarms");
         back.setOnClickListener(v -> { draft = null; render(); });
-        header.addView(back, Ui.dp(this, 48), Ui.dp(this, 48));
-        TextView title = Ui.text(this, existing ? "Edit alarm" : "New alarm", 28, Ui.WHITE);
+        header.addView(back, Ui.dp(this, 48), -2);
+        TextView title = Ui.text(this, existing ? "Edit alarm" : "New alarm", 26, Ui.WHITE);
         Ui.heading(title);
-        title.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        header.addView(title);
+        title.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         layout.addView(header);
-        Ui.space(layout, 13);
+        Ui.space(layout, 14);
 
-        Button time = Ui.button(this, timeText(LocalTime.of(draft.hour(), draft.minute())), false);
-        time.setTextSize(48);
-        time.setContentDescription("Change alarm time, " + time.getText());
-        time.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
+        LinearLayout schedule = editorCard();
+        LinearLayout timeRow = editorRow();
+        LinearLayout clock = Ui.column(this);
+        clock.addView(Ui.text(this, "Alarm time", 14, Ui.MUTED));
+        Ui.space(clock, 5);
+        String time = timeText(LocalTime.of(draft.hour(), draft.minute()));
+        TextView timeValue = Ui.text(this, time, 43, Ui.WHITE);
+        timeValue.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        clock.addView(timeValue);
+        timeRow.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView changeTime = Ui.text(this, "Edit", 15, Ui.ACCENT);
+        changeTime.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        timeRow.addView(changeTime);
+        makeRowAction(timeRow, "Change alarm time, " + time, () -> new TimePickerDialog(this, (picker, hour, minute) -> {
             draft = new AlarmStore.Plan(draft.id(), hour, minute, draft.exercise(), draft.goal(),
                     draft.daily(), draft.when(), draft.audio(), draft.audioName());
             render();
         }, draft.hour(), draft.minute(), android.text.format.DateFormat.is24HourFormat(this)).show());
-        layout.addView(time, -1, Ui.dp(this, 82));
-        Ui.space(layout, 6);
-
+        schedule.addView(timeRow);
+        divider(schedule);
         Switch repeat = new Switch(this);
+        int padding = Ui.dp(this, 16);
         repeat.setText("Repeat daily");
-        repeat.setTextSize(20);
+        repeat.setPadding(padding, Ui.dp(this, 10), padding, Ui.dp(this, 10));
+        repeat.setTextSize(17);
         repeat.setTextColor(Ui.WHITE);
-        repeat.setMinHeight(Ui.dp(this, 52));
+        repeat.setMinHeight(Ui.dp(this, 54));
         repeat.setChecked(draft.daily());
         repeat.setOnCheckedChangeListener((button, checked) -> draft = new AlarmStore.Plan(draft.id(),
                 draft.hour(), draft.minute(), draft.exercise(), draft.goal(), checked,
                 draft.when(), draft.audio(), draft.audioName()));
-        layout.addView(repeat);
+        schedule.addView(repeat, -1, -2);
 
-        label("Wake-up challenge");
-        LinearLayout choices = new LinearLayout(this);
-        for (Exercise exercise : Exercise.values()) {
-            Button option = Ui.button(this, exercise.title, exercise == draft.exercise());
-            option.setSelected(exercise == draft.exercise());
-            option.setOnClickListener(v -> {
-                if (exercise == draft.exercise()) return;
-                draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), exercise,
-                        exercise.defaultGoal, draft.daily(), draft.when(), draft.audio(), draft.audioName());
-                render();
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (exercise.ordinal() != 0) lp.setMarginStart(Ui.dp(this, 6));
-            choices.addView(option, lp);
-        }
-        layout.addView(choices);
-        Ui.space(layout, 8);
-        LinearLayout target = new LinearLayout(this);
-        target.setGravity(Gravity.CENTER_VERTICAL);
-        TextView goal = Ui.text(this, "", 25, Ui.WHITE);
-        goal.setGravity(Gravity.CENTER);
+        sectionTitle("Wake-up challenge");
+        LinearLayout challenge = editorCard();
+        LinearLayout picker = editorRow();
+        addRowTitle(picker, draft.exercise().title, Ui.WHITE);
+        addChevron(picker);
+        makeRowAction(picker, "Change challenge, " + draft.exercise().title, this::chooseExercise);
+        challenge.addView(picker);
+        divider(challenge);
+
+        LinearLayout target = editorRow();
+        LinearLayout targetText = Ui.column(this);
+        targetText.addView(Ui.text(this, "Target", 14, Ui.MUTED));
+        Ui.space(targetText, 3);
+        TextView goal = Ui.text(this, "", 22, Ui.WHITE);
+        goal.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Ui.heading(goal);
-        Button less = Ui.button(this, "−", false);
+        targetText.addView(goal);
+        target.addView(targetText, new LinearLayout.LayoutParams(0, -2, 1));
+
+        LinearLayout stepper = new LinearLayout(this);
+        stepper.setGravity(Gravity.CENTER_VERTICAL);
+        stepper.setBackground(Ui.surface(this, Ui.BG, Color.TRANSPARENT, 14));
+        Button less = quietButton("−");
+        less.setTextSize(22);
         less.setContentDescription("Decrease target");
-        less.setOnClickListener(v -> adjust(-1, goal));
-        Button more = Ui.button(this, "+", false);
+        Button more = quietButton("+");
+        more.setTextSize(22);
         more.setContentDescription("Increase target");
-        more.setOnClickListener(v -> adjust(1, goal));
-        target.addView(less, Ui.dp(this, 54), -2);
-        target.addView(goal, new LinearLayout.LayoutParams(0, -2, 1));
-        target.addView(more, Ui.dp(this, 54), -2);
-        updateGoal(goal);
-        layout.addView(target);
-        Ui.space(layout, 8);
-        Button practice = Ui.button(this, "Practice " + draft.exercise().title.toLowerCase(Locale.ROOT), false);
-        practice.setOnClickListener(v -> startActivity(new Intent(this, ChallengeActivity.class)
-                .putExtra(AlarmStore.PRACTICE, true).putExtra(AlarmStore.EXERCISE, draft.exercise().name())
-                .putExtra(AlarmStore.GOAL, draft.goal())));
-        layout.addView(practice, -1, -2);
+        less.setOnClickListener(v -> adjust(-1, goal, less, more));
+        more.setOnClickListener(v -> adjust(1, goal, less, more));
+        stepper.addView(less, Ui.dp(this, 48), -2);
+        stepper.addView(more, Ui.dp(this, 48), -2);
+        target.addView(stepper);
+        updateGoal(goal, less, more);
+        challenge.addView(target);
+        divider(challenge);
 
-        label("Alarm sound");
-        TextView sound = Ui.text(this, draft.audio().isEmpty() ? "Built-in tone" : draft.audioName(), 18, Ui.MUTED);
-        layout.addView(sound);
-        Ui.space(layout, 7);
-        Button audio = Ui.button(this, "Choose audio file", false);
-        audio.setOnClickListener(v -> chooseAudio.launch(new String[]{"audio/*"}));
-        layout.addView(audio, -1, -2);
-        if (!draft.audio().isEmpty()) {
-            Ui.space(layout, 6);
-            Button reset = Ui.button(this, "Use built-in tone", false);
-            reset.setOnClickListener(v -> updateAudio("", ""));
-            layout.addView(reset);
-        }
+        LinearLayout practice = editorRow();
+        addRowTitle(practice, "Practice " + draft.exercise().title.toLowerCase(Locale.ROOT), Ui.ACCENT);
+        addChevron(practice);
+        makeRowAction(practice, "Practice " + draft.exercise().title, () -> startActivity(
+                new Intent(this, ChallengeActivity.class).putExtra(AlarmStore.PRACTICE, true)
+                        .putExtra(AlarmStore.EXERCISE, draft.exercise().name()).putExtra(AlarmStore.GOAL, draft.goal())));
+        challenge.addView(practice);
 
-        Ui.space(layout, 16);
-        Button save = Ui.button(this, "Save alarm", true);
-        save.setOnClickListener(v -> {
-            if (!existing || draft.when() != 0) requestSave(draft);
-            else { store.save(draft, false); draft = null; render(); }
-        });
-        layout.addView(save, -1, Ui.dp(this, 56));
+        sectionTitle("Alarm sound");
+        LinearLayout soundCard = editorCard();
+        LinearLayout sound = editorRow();
+        String soundName = draft.audio().isEmpty() ? "Built-in tone" : draft.audioName();
+        addRowTitle(sound, soundName, Ui.WHITE);
+        addChevron(sound);
+        makeRowAction(sound, "Change alarm sound, " + soundName, this::chooseSound);
+        soundCard.addView(sound);
+
         if (existing) {
-            Ui.space(layout, 8);
-            Button delete = Ui.button(this, "Delete alarm", false);
+            Ui.space(layout, 12);
+            Button delete = quietButton("Delete alarm");
+            delete.setTextColor(0xffefb4aa);
             delete.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Delete this alarm?")
                     .setNegativeButton("Cancel", null).setPositiveButton("Delete", (dialog, which) -> {
                         store.delete(draft);
@@ -300,26 +313,118 @@ public final class MainActivity extends ComponentActivity {
                     }).show());
             layout.addView(delete);
         }
+        Ui.space(layout, 16);
+
+        Ui.space(page, 8);
+        Button save = Ui.button(this, "Save alarm", true);
+        save.setMinimumHeight(Ui.dp(this, 54));
+        save.setOnClickListener(v -> {
+            if (!existing || draft.when() != 0) requestSave(draft);
+            else { store.save(draft, false); draft = null; render(); }
+        });
+        page.addView(save, -1, -2);
     }
 
-    private void label(String title) {
-        Ui.space(layout, 14);
-        TextView text = Ui.text(this, title, 22, Ui.WHITE);
-        Ui.heading(text);
-        layout.addView(text, -1, -2);
+    private void chooseExercise() {
+        Exercise[] exercises = Exercise.values();
+        String[] labels = new String[exercises.length];
+        for (int i = 0; i < exercises.length; i++) labels[i] = exercises[i].title;
+        new AlertDialog.Builder(this).setTitle("Wake-up challenge")
+                .setSingleChoiceItems(labels, draft.exercise().ordinal(), (dialog, which) -> {
+                    Exercise exercise = exercises[which];
+                    dialog.dismiss();
+                    if (exercise == draft.exercise()) return;
+                    draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), exercise,
+                            exercise.defaultGoal, draft.daily(), draft.when(), draft.audio(), draft.audioName());
+                    render();
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void chooseSound() {
+        new AlertDialog.Builder(this).setTitle("Alarm sound")
+                .setItems(new String[]{"Use built-in tone", "Choose audio file"}, (dialog, option) -> {
+                    if (option == 0) updateAudio("", "");
+                    else chooseAudio.launch(new String[]{"audio/*"});
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private LinearLayout editorCard() {
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.surface(this, Ui.PANEL, Color.TRANSPARENT, 20));
+        card.setClipToOutline(true);
+        layout.addView(card, -1, -2);
+        return card;
+    }
+
+    private LinearLayout editorRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 54));
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+        return row;
+    }
+
+    private void sectionTitle(String title) {
+        Ui.space(layout, 19);
+        TextView label = Ui.text(this, title, 15, Ui.MUTED);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(label, true);
+        Ui.heading(label);
+        label.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        layout.addView(label);
         Ui.space(layout, 8);
     }
 
-    private void adjust(int direction, TextView label) {
+    private void addRowTitle(LinearLayout row, String title, int color) {
+        TextView label = Ui.text(this, title, 18, color);
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
+    private void addChevron(LinearLayout row) {
+        TextView arrow = Ui.text(this, "›", 25, Ui.MUTED);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        arrow.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        row.addView(arrow);
+    }
+
+    private void makeRowAction(LinearLayout row, String description, Runnable action) {
+        row.setBackground(Ui.ripple(this));
+        row.setFocusable(true);
+        row.setContentDescription(description);
+        row.setOnClickListener(v -> action.run());
+    }
+
+    private Button quietButton(String label) {
+        Button button = Ui.button(this, label, false);
+        button.setTextColor(Ui.ACCENT);
+        button.setBackground(Ui.ripple(this));
+        button.setStateListAnimator(null);
+        return button;
+    }
+
+    private void divider(LinearLayout card) {
+        View line = new View(this);
+        line.setBackgroundColor(Ui.BORDER);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+        params.setMarginStart(Ui.dp(this, 16));
+        params.setMarginEnd(Ui.dp(this, 16));
+        card.addView(line, params);
+    }
+
+    private void adjust(int direction, TextView label, Button less, Button more) {
         int step = draft.exercise() == Exercise.DANCE ? 5 : 1;
         int goal = Math.max(step, Math.min(draft.exercise().maxGoal(), draft.goal() + direction * step));
         draft = new AlarmStore.Plan(draft.id(), draft.hour(), draft.minute(), draft.exercise(), goal,
                 draft.daily(), draft.when(), draft.audio(), draft.audioName());
-        updateGoal(label);
+        updateGoal(label, less, more);
     }
 
-    private void updateGoal(TextView label) {
+    private void updateGoal(TextView label, Button less, Button more) {
         label.setText(draft.goal() + " " + draft.exercise().unit);
+        int minimum = draft.exercise() == Exercise.DANCE ? 5 : 1;
+        less.setEnabled(draft.goal() > minimum);
+        more.setEnabled(draft.goal() < draft.exercise().maxGoal());
+        less.setAlpha(less.isEnabled() ? 1f : 0.38f);
+        more.setAlpha(more.isEnabled() ? 1f : 0.38f);
     }
 
     private void setAudio(Uri uri) {
