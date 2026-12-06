@@ -33,7 +33,7 @@ Tap an alarm time to edit it. Use the switch to turn an alarm on or off. If two 
 
 ## Update Move Alarm
 
-Move Alarm checks GitHub for updates when you open the app, at most once a day. You can also tap **Check for updates** on the alarm list. Tap **Download update** if a compatible release is available, then confirm the install in Android. Android may ask you to allow installs from Move Alarm the first time.
+Move Alarm checks GitHub for updates when you open the app, at most once a day. You can also tap **Check for updates** on the alarm list. Tap **Download update** if a compatible release is available. Allow notifications to see download progress while you’re away from Move Alarm. Tap it when the update is ready, then confirm the installation in Android. On ARM64 phones, Move Alarm downloads the smaller ARM64 APK when available. Android may ask you to allow installs from Move Alarm the first time.
 
 In-place updates require the same signing key. If a prerelease uses a different key, the app shows a link to the GitHub release and explains that a fresh install is required.
 

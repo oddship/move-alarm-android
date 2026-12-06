@@ -1,18 +1,29 @@
 package net.oddship.movealarm;
 
+import android.Manifest;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.lifecycle.Lifecycle;
 
@@ -32,12 +43,20 @@ final class UpdateFlow {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<Intent> sourceSettings;
     private final ActivityResultLauncher<Intent> installer;
+    private final ActivityResultLauncher<String> notificationPermission;
+    private final BroadcastReceiver downloadChanges;
+    private GitHubUpdates.Release pendingDownload;
+    private AlertDialog progressDialog;
+    private ProgressBar progressBar;
+    private TextView progressText;
+    private String shownReady;
+    private boolean showFromNotification;
+    private boolean startingDownload;
     private Future<?> task;
     private AlertDialog dialog;
     private File stagedApk;
     private boolean closed;
     private boolean waitingForAndroid;
-    private int operation;
 
     UpdateFlow(ComponentActivity activity, Bundle state, BooleanSupplier canInstallNow) {
         this.activity = activity;
@@ -52,6 +71,21 @@ final class UpdateFlow {
             }
         });
         installer = activity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> discardApk());
+        notificationPermission = activity.registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            GitHubUpdates.Release release = pendingDownload;
+            pendingDownload = null;
+            if (release != null && !closed && canInstallNow.getAsBoolean()) startDownload(release);
+        });
+        downloadChanges = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                startingDownload = false;
+                refreshDownload(false);
+            }
+        };
+        ContextCompat.registerReceiver(activity, downloadChanges, new IntentFilter(UpdateDownloadService.CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+        Bundle pending = state == null ? null : state.getBundle("pendingDownload");
+        if (pending != null) pendingDownload = GitHubUpdates.Release.decode(pending);
         String name = state == null ? null : state.getString(STAGED_APK);
         if (name != null && name.matches("move-alarm-[0-9]+\\.apk")) {
             File restored = new File(GitHubUpdates.directory(activity), name);
@@ -63,10 +97,11 @@ final class UpdateFlow {
     }
 
     void check(boolean manual) {
-        if (closed || stagedApk != null || task != null || !canInstallNow.getAsBoolean()) {
+        if (closed || stagedApk != null || task != null || pendingDownload != null || !canInstallNow.getAsBoolean()) {
             if (manual) toast("Finish your active alarm or update first.");
             return;
         }
+        if (refreshDownload(manual)) return;
         long now = System.currentTimeMillis();
         long checked = prefs.getLong("last_check", 0);
         if (!manual && checked <= now && now - checked < CHECK_INTERVAL_MS) return;
@@ -107,47 +142,113 @@ final class UpdateFlow {
     }
 
     private void download(GitHubUpdates.Release release) {
-        int current = ++operation;
-        dialog = new AlertDialog.Builder(activity)
-                .setTitle("Downloading update")
-                .setMessage("Move Alarm " + release.version() + " from GitHub")
-                .setNegativeButton("Cancel", (view, which) -> cancelDownload())
-                .setOnCancelListener(view -> cancelDownload())
-                .show();
-        task = worker.submit(() -> {
-            try {
-                File verified = GitHubUpdates.download(activity, release);
-                activity.runOnUiThread(() -> {
-                    if (closed || current != operation) {
-                        verified.delete();
-                        return;
-                    }
-                    task = null;
-                    dismissDialog();
-                    if (!foreground()) {
-                        verified.delete();
-                        return;
-                    }
-                    stagedApk = verified;
-                    offerInstallation();
-                });
-            } catch (Exception error) {
-                activity.runOnUiThread(() -> {
-                    if (closed || current != operation) return;
-                    task = null;
-                    dismissDialog();
-                    if (!foreground()) return;
-                    if (error instanceof GitHubUpdates.IncompatibleSigningException) showSigningMismatch(release);
-                    else toast("Couldn’t download or verify the APK. Try again later.");
-                });
-            }
-        });
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+                && !prefs.getBoolean("asked_for_update_notifications", false)) {
+            prefs.edit().putBoolean("asked_for_update_notifications", true).apply();
+            pendingDownload = release;
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        startDownload(release);
     }
 
-    private void cancelDownload() {
-        operation++;
-        if (task != null) task.cancel(true);
-        task = null;
+    private void startDownload(GitHubUpdates.Release release) {
+        try {
+            startingDownload = true;
+            UpdateDownloadService.start(activity, release);
+            showProgress(new UpdateDownloadService.Progress(release, 0, false));
+        } catch (RuntimeException error) {
+            startingDownload = false;
+            toast("Couldn’t start the update download. Try again while Move Alarm is open.");
+        }
+    }
+
+    void onIntent(Intent intent) {
+        if (UpdateDownloadService.SHOW.equals(intent.getAction())) {
+            intent.setAction(null);
+            showFromNotification = true;
+            onResume();
+        }
+    }
+
+    void onResume() {
+        if (!foreground()) return;
+        boolean requested = showFromNotification;
+        showFromNotification = false;
+        if (!refreshDownload(requested)) check(requested);
+    }
+
+    private boolean refreshDownload(boolean show) {
+        if (!foreground() || stagedApk != null || pendingDownload != null) return false;
+        UpdateDownloadService.Progress progress = UpdateDownloadService.progress();
+        if (progress != null) {
+            startingDownload = false;
+            if (show || (progressDialog != null && progressDialog.isShowing())) showProgress(progress);
+            return true;
+        }
+        if (startingDownload) return true;
+
+        dismissProgress();
+        UpdateDownloadService.Ready ready = UpdateDownloadService.ready(activity);
+        if (ready != null) {
+            if (show || !ready.apk().getName().equals(shownReady)) {
+                shownReady = ready.apk().getName();
+                dialog = new AlertDialog.Builder(activity)
+                        .setTitle("Move Alarm " + ready.version() + " is ready")
+                        .setMessage("Confirm the update in Android. Your alarms will stay on this device.")
+                        .setPositiveButton("Install update", (view, which) -> {
+                            stagedApk = ready.apk();
+                            offerInstallation();
+                        })
+                        .setNegativeButton("Later", null)
+                        .show();
+            }
+            return true;
+        }
+        UpdateDownloadService.Failure error = UpdateDownloadService.takeFailure();
+        if (error != null) {
+            if (error.signingMismatch()) showSigningMismatch(error.release());
+            else if (!show) toast("Couldn’t download or verify the APK. Try again later.");
+            return !show || error.signingMismatch();
+        }
+        return false;
+    }
+
+    private void showProgress(UpdateDownloadService.Progress progress) {
+        if (progressDialog == null || !progressDialog.isShowing()) {
+            LinearLayout content = new LinearLayout(activity);
+            content.setOrientation(LinearLayout.VERTICAL);
+            int inset = Ui.dp(activity, 24);
+            content.setPadding(inset, Ui.dp(activity, 8), inset, 0);
+            progressText = new TextView(activity);
+            progressText.setTextSize(16);
+            content.addView(progressText);
+            progressBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+            progressBar.setMax(100);
+            progressBar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+            progressBar.setIndeterminateTintList(ColorStateList.valueOf(Ui.ACCENT));
+            LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(-1, -2);
+            bar.topMargin = Ui.dp(activity, 12);
+            content.addView(progressBar, bar);
+            progressDialog = new AlertDialog.Builder(activity)
+                    .setTitle("Downloading Move Alarm " + progress.release().version())
+                    .setView(content)
+                    .setNegativeButton("Cancel download", (view, which) -> UpdateDownloadService.cancel(activity))
+                    .setPositiveButton("Keep downloading", null)
+                    .show();
+        }
+        progressText.setText(progress.detail(activity));
+        progressBar.setIndeterminate(progress.verifying() || progress.bytes() == 0);
+        progressBar.setProgress(progress.percent());
+    }
+
+    private void dismissProgress() {
+        if (progressDialog != null) {
+            progressDialog.dismiss();
+            progressDialog = null;
+        }
     }
 
     private void offerInstallation() {
@@ -224,6 +325,7 @@ final class UpdateFlow {
     private void discardApk() {
         waitingForAndroid = false;
         if (stagedApk != null) {
+            UpdateDownloadService.forget(activity, stagedApk);
             stagedApk.delete();
             stagedApk = null;
         }
@@ -234,13 +336,16 @@ final class UpdateFlow {
     }
 
     void saveState(Bundle out) {
+        if (pendingDownload != null) out.putBundle("pendingDownload", pendingDownload.encode());
         if (waitingForAndroid && stagedApk != null) out.putString(STAGED_APK, stagedApk.getName());
     }
 
     void close() {
         closed = true;
         worker.shutdownNow();
+        activity.unregisterReceiver(downloadChanges);
+        dismissProgress();
         dismissDialog();
-        if (!waitingForAndroid || activity.isFinishing()) discardApk();
+        if (waitingForAndroid && activity.isFinishing()) discardApk();
     }
 }

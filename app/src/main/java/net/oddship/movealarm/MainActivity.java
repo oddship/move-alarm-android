@@ -66,6 +66,7 @@ public final class MainActivity extends ComponentActivity {
         store.migrate();
         updates = new UpdateFlow(this, state, () -> draft == null && store.active() == null);
         RingService.createChannel(this);
+        updates.onIntent(getIntent());
         if (state != null) {
             draft = restorePlan(state.getString("draft"));
             pending = restorePlan(state.getString("pending"));
@@ -81,10 +82,17 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (draft == null) {
-            render();
-            updates.check(false);
-        }
+        if (draft == null) render();
+    }
+
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        getWindow().getDecorView().post(updates::onResume);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        updates.onIntent(intent);
     }
 
     @Override protected void onDestroy() {

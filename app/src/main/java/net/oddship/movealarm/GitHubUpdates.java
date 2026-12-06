@@ -5,6 +5,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,7 +33,28 @@ final class GitHubUpdates {
     private static final long MAX_APK_BYTES = 256L * 1024 * 1024;
     private static final long MAX_METADATA_BYTES = 4L * 1024 * 1024;
 
+    interface DownloadProgress {
+        void onBytes(long downloaded);
+        void onVerification();
+    }
+
     record Release(String tag, String name, String url, long size, String digest, String signer) {
+        Bundle encode() {
+            Bundle data = new Bundle();
+            data.putString("tag", tag);
+            data.putString("name", name);
+            data.putString("url", url);
+            data.putLong("size", size);
+            data.putString("digest", digest);
+            data.putString("signer", signer);
+            return data;
+        }
+
+        static Release decode(Bundle data) {
+            return new Release(data.getString("tag"), data.getString("name"), data.getString("url"),
+                    data.getLong("size"), data.getString("digest"), data.getString("signer"));
+        }
+
         String version() { return tag.substring(1); }
         String page() { return REPO + "/releases/tag/" + tag; }
         boolean canReplace(String installedSigner) { return signer.isEmpty() || signer.equals(installedSigner); }
@@ -39,16 +62,25 @@ final class GitHubUpdates {
 
     static Release check(String installedVersion) throws Exception {
         try (ByteArrayOutputStream response = new ByteArrayOutputStream()) {
-            read(RELEASES, true, MAX_METADATA_BYTES, response, null);
-            return findRelease(new JSONArray(response.toString(StandardCharsets.UTF_8.name())), installedVersion);
+            read(RELEASES, true, MAX_METADATA_BYTES, response, null, null);
+            return findRelease(new JSONArray(response.toString(StandardCharsets.UTF_8.name())), installedVersion, Build.SUPPORTED_ABIS);
         }
     }
 
     static Release findRelease(JSONArray releases, String installedVersion) {
+        return findRelease(releases, installedVersion, new String[0]);
+    }
+
+    static Release findRelease(JSONArray releases, String installedVersion, String[] deviceAbis) {
         int[] installed = version(installedVersion);
         if (installed == null) return null;
         int[] newest = installed;
         Release result = null;
+        int bestRank = -1;
+        boolean arm64 = false;
+        for (String abi : deviceAbis) {
+            if ("arm64-v8a".equals(abi)) arm64 = true;
+        }
         for (int i = 0; i < releases.length(); i++) {
             JSONObject release = releases.optJSONObject(i);
             if (release == null || release.optBoolean("draft")) continue;
@@ -56,18 +88,20 @@ final class GitHubUpdates {
             if (!tag.startsWith("v")) continue;
             int[] candidate = version(tag.substring(1));
             if (candidate == null || compareVersions(candidate, installed) <= 0) continue;
-            int comparison = compareVersions(candidate, newest);
             JSONArray assets = release.optJSONArray("assets");
-            if (comparison < 0 || assets == null) continue;
+            if (compareVersions(candidate, newest) < 0 || assets == null) continue;
             for (int j = 0; j < assets.length(); j++) {
                 JSONObject asset = assets.optJSONObject(j);
                 if (asset == null || !"uploaded".equals(asset.optString("state"))) continue;
                 String name = asset.optString("name");
                 String base = "Move-Alarm-" + tag;
-                boolean debug = name.equals(base + "-debug.apk");
-                if (!debug && !name.equals(base + ".apk")) continue;
-                if (result != null && compareVersions(candidate, newest) == 0 && debug
-                        && !result.name().endsWith("-debug.apk")) continue;
+                int rank;
+                if (arm64 && name.equals(base + "-arm64-v8a.apk")) rank = 3;
+                else if (name.equals(base + ".apk")) rank = 2;
+                else if (name.equals(base + "-debug.apk")) rank = 1;
+                else continue;
+                int comparison = compareVersions(candidate, newest);
+                if (comparison < 0 || (comparison == 0 && rank <= bestRank)) continue;
                 String digest = asset.optString("digest");
                 String url = REPO + "/releases/download/" + tag + "/" + name;
                 long size = asset.optLong("size");
@@ -77,12 +111,13 @@ final class GitHubUpdates {
                 String signer = label.matches("signer-sha256:" + SHA256) ? label.substring("signer-sha256:".length()) : "";
                 result = new Release(tag, name, url, size, digest.substring(7), signer);
                 newest = candidate;
+                bestRank = rank;
             }
         }
         return result;
     }
 
-    static File download(Context context, Release release) throws Exception {
+    static File download(Context context, Release release, DownloadProgress progress) throws Exception {
         File directory = directory(context);
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Update cache is unavailable");
         File[] oldFiles = directory.listFiles((dir, name) -> name.matches("move-alarm-[0-9]+\\.apk"));
@@ -96,8 +131,9 @@ final class GitHubUpdates {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long bytes;
             try (FileOutputStream output = new FileOutputStream(file)) {
-                bytes = read(release.url(), false, release.size(), output, digest);
+                bytes = read(release.url(), false, release.size(), output, digest, progress);
             }
+            progress.onVerification();
             if (bytes != release.size() || !release.digest().equals(hex(digest.digest()))) {
                 throw new IOException("APK digest mismatch");
             }
@@ -154,6 +190,12 @@ final class GitHubUpdates {
         return keys;
     }
 
+    static boolean isNewer(String candidate, String installed) {
+        int[] next = version(candidate);
+        int[] current = version(installed);
+        return next != null && current != null && compareVersions(next, current) > 0;
+    }
+
     private static int compareVersions(int[] first, int[] second) {
         for (int i = 0; i < first.length; i++) {
             int comparison = Integer.compare(first[i], second[i]);
@@ -171,7 +213,7 @@ final class GitHubUpdates {
     }
 
     private static long read(String address, boolean metadata, long maxBytes, OutputStream output,
-                             MessageDigest digest) throws IOException {
+                             MessageDigest digest, DownloadProgress progress) throws IOException {
         URL url = new URL(address);
         for (int redirects = 0; redirects <= 4; redirects++) {
             String host = url.getHost();
@@ -200,6 +242,7 @@ final class GitHubUpdates {
                 try (InputStream input = connection.getInputStream()) {
                     long total = 0;
                     byte[] buffer = new byte[32_768];
+                    long lastUpdate = 0;
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         if (Thread.currentThread().isInterrupted()) throw new IOException("Update cancelled");
@@ -207,6 +250,13 @@ final class GitHubUpdates {
                         if (total > maxBytes) throw new IOException("GitHub file exceeds size limit");
                         output.write(buffer, 0, count);
                         if (digest != null) digest.update(buffer, 0, count);
+                        if (progress != null) {
+                            long now = SystemClock.elapsedRealtime();
+                            if (now - lastUpdate >= 250 || total == maxBytes) {
+                                progress.onBytes(total);
+                                lastUpdate = now;
+                            }
+                        }
                     }
                     return total;
                 }
