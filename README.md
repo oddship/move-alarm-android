@@ -24,6 +24,10 @@ Spotify playback as an alarm requires Spotify's written approval under its Devel
 
 Run Practice once for each push-up angle and try toggling the overlay. Set a near-term alarm, lock the phone, check that the chosen sound plays, and complete the challenge. After reboot, the app restores future alarms after the phone is unlocked.
 
+## Download and release
+
+Download a tagged APK from [GitHub Releases](../../releases). See the [release guide](docs/RELEASE.md) for version bumps, tags, and signing.
+
 ## Build
 
 Open the project in Android Studio with Android SDK 35 and JDK 17 or newer. Alternatively, set `ANDROID_HOME` and run `./gradlew :app:assembleDebug`. The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [[ -z "$sdk" ]]; then
+    echo "Set ANDROID_HOME to an SDK with Android 35 and Build Tools 35.0.0." >&2
+    exit 1
+fi
+tools="$sdk/build-tools/35.0.0"
+output="${1:-dist}"
+tag="${2:-}"
+if [[ -n "$tag" && ! "$tag" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "Use a version tag such as v1.2 or v1.2.0." >&2
+    exit 1
+fi
+
+keystore="${MOVE_ALARM_KEYSTORE_BASE64:-}"
+if [[ -n "$keystore${MOVE_ALARM_KEYSTORE_PASSWORD:-}${MOVE_ALARM_KEY_ALIAS:-}${MOVE_ALARM_KEY_PASSWORD:-}" ]]; then
+    : "${MOVE_ALARM_KEYSTORE_BASE64:?Set all four release signing values}"
+    : "${MOVE_ALARM_KEYSTORE_PASSWORD:?Set all four release signing values}"
+    : "${MOVE_ALARM_KEY_ALIAS:?Set all four release signing values}"
+    : "${MOVE_ALARM_KEY_PASSWORD:?Set all four release signing values}"
+    signing=release
+    variant=Release
+else
+    signing=debug
+    variant=Debug
+fi
+
+./gradlew --no-daemon :app:lintDebug ":app:assemble$variant"
+if [[ "$signing" == release ]]; then
+    source_apk=app/build/outputs/apk/release/app-release-unsigned.apk
+else
+    source_apk=app/build/outputs/apk/debug/app-debug.apk
+fi
+
+metadata=$("$tools/aapt" dump badging "$source_apk")
+version=$(sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p" <<< "$metadata")
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "Expected a numeric versionName in the APK, found '$version'." >&2
+    exit 1
+fi
+if [[ -n "$tag" && "$tag" != "v$version" ]]; then
+    echo "Tag $tag does not match Android versionName $version." >&2
+    exit 1
+fi
+
+mkdir -p "$output"
+name="Move-Alarm-v$version"
+if [[ "$signing" == debug ]]; then
+    name="$name-debug"
+fi
+apk="$output/$name.apk"
+if [[ "$signing" == release ]]; then
+    temporary=$(mktemp -d)
+    trap 'rm -rf -- "$temporary"' EXIT
+    (umask 077; printf '%s' "$keystore" | base64 --decode > "$temporary/signing.jks")
+    "$tools/zipalign" -P 16 -f 4 "$source_apk" "$temporary/aligned.apk"
+    "$tools/apksigner" sign --ks "$temporary/signing.jks" --ks-key-alias "$MOVE_ALARM_KEY_ALIAS" \
+        --ks-pass env:MOVE_ALARM_KEYSTORE_PASSWORD --key-pass env:MOVE_ALARM_KEY_PASSWORD \
+        --out "$apk" "$temporary/aligned.apk"
+else
+    cp "$source_apk" "$apk"
+fi
+"$tools/apksigner" verify "$apk"
+"$tools/zipalign" -c -P 16 4 "$apk"
+(
+    cd "$output"
+    sha256sum "$name.apk" > "$name.apk.sha256"
+)
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'apk=%s\nchecksum=%s\nname=%s\nsigning=%s\n' \
+        "$apk" "$apk.sha256" "$name" "$signing" >> "$GITHUB_OUTPUT"
+fi
+printf 'Built and verified %s\n' "$apk"
