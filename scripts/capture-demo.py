@@ -37,9 +37,9 @@ def find(label, prefix=False):
     tree = ui()
     if tree is not None:
         for node in tree.iter('node'):
-            text = node.get('text', '') or node.get('content-desc', '')
-            if text.startswith(label) if prefix else text == label:
-                return node
+            for value in (node.get('text', ''), node.get('content-desc', '')):
+                if value.casefold().startswith(label.casefold()) if prefix else value.casefold() == label.casefold():
+                    return node
     return None
 
 def tap(label, prefix=False):
@@ -62,7 +62,8 @@ adb('install', '--no-streaming', '-r', sys.argv[1], timeout=200)
 device('appops', 'set', package, 'SCHEDULE_EXACT_ALARM', 'allow')
 for permission in ('CAMERA', 'POST_NOTIFICATIONS'):
     device('pm', 'grant', package, 'android.permission.' + permission)
-device('settings', 'put', 'system', 'time_12_24', '24')
+device('appops', 'set', package, 'USE_FULL_SCREEN_INTENT', 'allow')
+device('settings', 'put', 'system', 'time_12_24', '12')
 device('settings', 'put', 'system', 'screen_off_timeout', '1200000')
 device('input', 'keyevent', 'KEYCODE_WAKEUP')
 device('wm', 'dismiss-keyguard')
@@ -87,13 +88,40 @@ adb('shell', '-T', "run-as net.oddship.movealarm sh -c 'mkdir -p shared_prefs; c
 device('am', 'start', '-n', package + '/.MainActivity')
 verify_label('Push-ups · 5 reps')
 shoot('alarms')
-tap('Push-ups · 5 reps')
-verify_label('Edit alarm')
+
+tap('+  Add alarm')
+verify_label('New alarm')
+tap('Change challenge, Push-ups')
+verify_label('Jumping jacks')
+tap('Jumping jacks')
+verify_label('Change challenge, Jumping jacks')
+verify_label('10 reps')
 shoot('editor')
-device('input', 'keyevent', 'KEYCODE_BACK')
-tap('Jumping jacks · 10 reps')
-tap('Practice jumping jacks')
-tap('Start camera')
-verify_label('Pose overlay on')
-time.sleep(10)
-shoot('challenge')
+tap('Increase target')
+verify_label('11 reps')
+tap('Change alarm time,', prefix=True)
+tap('Cancel')
+verify_label('11 reps')
+tap('Save alarm')
+verify_label('Jumping jacks · 11 reps')
+
+device('am', 'force-stop', package)
+device('settings', 'put', 'system', 'font_scale', '1.45')
+device('wm', 'size', '640x1440')
+device('wm', 'density', '300')
+device('am', 'start', '-n', package + '/.MainActivity')
+verify_label('Jumping jacks · 11 reps')
+tap('Edit alarm 7:00 am, Jumping jacks')
+verify_label('Edit alarm')
+verify_label('Change challenge, Jumping jacks')
+verify_label('11 reps')
+shoot('editor-large-text')
+tap('Change challenge, Jumping jacks')
+verify_label('Jumping jacks')
+shoot('picker-large-text')
+tap('Dance')
+verify_label('Change challenge, Dance')
+verify_label('15 sec')
+tap('Save alarm')
+verify_label('Dance · 15 sec')
+print('Editor verified at the default and larger text scales', flush=True)

@@ -1,4 +1,4 @@
-name: Capture Android demo
+name: Verify Android alarm editor
 
 on:
   push:
@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   capture:
@@ -19,22 +18,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Download verified preview APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 47647597394 --name Move-Alarm-v1.1-debug --dir demo-apk
-      - name: Prepare emulator and camera sample
-        run: |
-          sudo chown "$(id -u):$(id -g)" /dev/kvm
-          curl --fail --location --retry 3 'https://upload.wikimedia.org/wikipedia/commons/5/53/Mr-yoga-mountain-pose-1.jpg' --output demo-camera.jpg
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
+      - name: Enable emulator acceleration
+        run: sudo chown "$(id -u):$(id -g)" /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: default
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front imagefile:${{ github.workspace }}/demo-camera.jpg
-          script: python3 scripts/capture-demo.py demo-apk/Move-Alarm-v1.1-debug.apk demo-screens
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 scripts/capture-demo.py app/build/outputs/apk/debug/app-debug.apk demo-screens
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,7 +42,7 @@ jobs:
 
   save:
     needs: capture
-    if: ${{ !cancelled() && github.ref == 'refs/heads/docs/capture-demo' }}
+    if: github.ref == 'refs/heads/docs/capture-demo'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
