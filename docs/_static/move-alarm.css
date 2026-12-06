@@ -9,14 +9,18 @@ main .container:has(.move-hero) > .page-actions {
   gap: clamp(1.5rem, 5vw, 4rem);
   margin-block: 1.5rem 3rem;
   padding: clamp(1.25rem, 4vw, 3rem);
-  border-radius: 1.5rem;
-  background: #211b16;
-  color: #fff8ee;
+  --move-primary: light-dark(#c44536, #eaa221);
+  --move-copy: light-dark(#4b382e, #e3d5c6);
+  border: 1px solid light-dark(#e7e0d8, #3b332c);
+  border-radius: .5rem;
+  background: light-dark(#fffdf8, #211e1a);
+  color: light-dark(#1a1a1a, #fff8ee);
 }
 
 .move-hero .move-name {
   margin: 0 0 .75rem;
-  color: #ffc463;
+  color: var(--move-primary);
+  font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   font-weight: 700;
 }
 
@@ -31,7 +35,12 @@ main .container:has(.move-hero) > .page-actions {
 .move-intro > p:not(.move-name) {
   margin-block: 1.25rem;
   max-width: 30rem;
-  color: #e3d5c6;
+  color: var(--move-copy);
+}
+
+.move-intro > .move-values {
+  font-size: .9rem;
+  margin-block: -.25rem 1.25rem;
 }
 
 [data-apk-options][hidden],
@@ -47,15 +56,15 @@ main .container:has(.move-hero) > .page-actions {
 
 .move-actions .button,
 .move-actions .button:visited {
-  color: #fff8ee;
-  border-color: #b2a08d;
+  color: inherit;
+  border-color: light-dark(#938679, #776a60);
 }
 
 .move-actions .move-download,
 .move-actions .move-download:visited {
-  background: #ffc463;
-  border-color: #ffc463;
-  color: #21170f;
+  background: var(--move-primary);
+  border-color: var(--move-primary);
+  color: light-dark(#fff, #1a1614);
 }
 
 .move-actions .button:hover {
@@ -67,7 +76,7 @@ main .container:has(.move-hero) > .page-actions {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #e3d5c6;
+  color: var(--move-copy);
   font-size: .9rem;
 }
 
@@ -90,7 +99,7 @@ main .container:has(.move-hero) > .page-actions {
 }
 
 .move-hero a:not(.button) {
-  color: #ffc463;
+  color: var(--move-primary);
 }
 
 .move-hero-screen {
@@ -106,6 +115,22 @@ main .container:has(.move-hero) > .page-actions {
   border: 1px solid #766354;
   border-radius: 1rem;
   background: #1a1614;
+}
+
+.move-first-alarm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  margin-bottom: 1rem;
+}
+
+.move-first-alarm-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .5rem;
+  border: 1px solid light-dark(#e7e0d8, #3b332c);
 }
 
 .move-steps {
@@ -190,6 +215,10 @@ main .container:has(.move-hero) > .page-actions {
 }
 
 @media (max-width: 620px) {
+  .move-first-alarm {
+    grid-template-columns: 1fr;
+  }
+
   .move-hero {
     grid-template-columns: 1fr;
     margin-block-start: 0;

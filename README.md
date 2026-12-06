@@ -1,6 +1,6 @@
 # Move Alarm
 
-Move Alarm is an Android 8.0+ alarm clock that uses the front camera to count exercise.
+Move Alarm is a simple, free and open-source alarm for Android 8.0 and later. It has no ads, and you stop it by doing push-ups, jumping jacks, or dance.
 
 [Documentation](https://oddship.github.io/move-alarm-android/) · [GitHub Releases](../../releases)
 

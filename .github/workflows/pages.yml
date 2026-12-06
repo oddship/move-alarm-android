@@ -29,14 +29,14 @@ jobs:
         with:
           go-version: '1.24'
           cache: false
-      - name: Build the docs with a direct release download
+      - name: Build the docs and verify the release downloads
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api --paginate 'repos/oddship/move-alarm-android/releases?per_page=100' |
-            scripts/link-release-apk.sh
-          go install github.com/oddship/moat@v0.8.0
+            scripts/link-release-apk.sh docs --mirror
+          go install github.com/oddship/moat@v0.8.1
           "$(go env GOPATH)/bin/moat" build docs/ _site/
       - uses: actions/upload-pages-artifact@v5
         with:

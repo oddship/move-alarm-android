@@ -9,3 +9,8 @@ url = "https://github.com/oddship/move-alarm-android/releases/download/v1.1.2/Mo
 title = "GitHub"
 url = "https://github.com/oddship/move-alarm-android"
 icon = "github"
+
+[open_graph]
+site_url = "https://oddship.github.io/move-alarm-android"
+image = "_static/share.jpg"
+image_alt = "Woman doing a jumping jack in a Bengaluru apartment beside the Move Alarm title"
