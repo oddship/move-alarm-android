@@ -24,6 +24,11 @@ def wait_for(check, message, seconds=60):
         if result is not None and result is not False:
             return result
         time.sleep(2)
+    print(device('dumpsys', 'activity', 'activities').split('mResumedActivity')[-1][:1800], flush=True)
+    tree = ui()
+    if tree is not None:
+        print([(n.get('text'), n.get('content-desc')) for n in tree.iter('node')], flush=True)
+    print(adb('logcat','-d','-b','crash','-t','120').decode(), flush=True)
     raise RuntimeError(message)
 
 def ui():
@@ -72,7 +77,9 @@ device('settings', 'put', 'system', 'screen_off_timeout', '1200000')
 device('input', 'keyevent', 'KEYCODE_WAKEUP')
 device('wm', 'dismiss-keyguard')
 
-device('am', 'start', '-n', package + '/.MainActivity')
+print(device('am', 'start', '-W', '-n', package + '/.MainActivity'), flush=True)
+print(device('dumpsys', 'package', package).split('versionName=')[-1].splitlines()[0], flush=True)
+verify_label('Move Alarm')
 verify_label('Check for updates')
 tap('+  Add alarm')
 tap('Practice Push-ups')
