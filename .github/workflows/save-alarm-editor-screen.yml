@@ -1,0 +1,39 @@
+name: Save verified editor screenshot
+
+on:
+  push:
+    branches: [verify/alarm-editor-v1.1.8]
+    paths: ['.github/workflows/save-alarm-editor-screen.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  save:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the emulator capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 47667389781 --interval 8 || true
+          gh run download 47667389781 --name alarm-editor-screens --dir screens
+      - name: Export WebP
+        run: |
+          capture=screens/edit-alarm.png
+          if [[ ! -s "$capture" ]]; then capture=screens/new-alarm.png; fi
+          test -s "$capture"
+          python3 -m pip install --disable-pip-version-check --quiet Pillow
+          python3 - "$capture" <<'PY'
+          import sys
+          from PIL import Image
+          with Image.open(sys.argv[1]) as image:
+              assert image.size == (1080, 2400), image.size
+              image.resize((648, 1440), Image.Resampling.LANCZOS).save(
+                  "docs/_static/screenshots/alarm-sheet.webp", quality=88, method=6)
+          PY
+          git add docs/_static/screenshots/alarm-sheet.webp
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Capture the new alarm editor'
+          git push origin HEAD:refs/heads/verify/alarm-editor-v1.1.8
