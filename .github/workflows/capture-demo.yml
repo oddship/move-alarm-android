@@ -1,4 +1,4 @@
-name: Verify Android alarm editor
+name: Verify emergency alarm stop
 
 on:
   push:
@@ -33,30 +33,3 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: python3 scripts/capture-demo.py app/build/outputs/apk/debug/app-debug.apk demo-screens
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: demo-screens
-          path: demo-screens
-          if-no-files-found: error
-
-  save:
-    needs: capture
-    if: github.ref == 'refs/heads/docs/capture-demo'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: docs/capture-demo
-      - uses: actions/download-artifact@v4
-        with:
-          name: demo-screens
-          path: docs/_static/screenshots
-      - run: |
-          git add docs/_static/screenshots
-          if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: capture Move Alarm demo screens'
-            git push origin HEAD:refs/heads/docs/capture-demo
-          fi

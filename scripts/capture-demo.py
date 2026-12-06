@@ -68,60 +68,60 @@ device('settings', 'put', 'system', 'screen_off_timeout', '1200000')
 device('input', 'keyevent', 'KEYCODE_WAKEUP')
 device('wm', 'dismiss-keyguard')
 
-now = dt.datetime.now(dt.timezone.utc)
-alarms = []
-for name, minutes, exercise, target, daily, enabled in [
-    ('first', 390, 'PUSH_UP', 5, True, True), ('second', 435, 'DANCE', 20, True, True),
-    ('third', 480, 'JACK', 10, False, False),
-]:
-    hour, minute = divmod(minutes, 60)
-    intended = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if intended <= now:
-        intended += dt.timedelta(days=1)
-    alarms.append(dict(alarmId=name, hour=hour, minute=minute, exercise=exercise,
-        goal=target, daily=daily, when=int(intended.timestamp()*1000) if enabled else 0,
-        audio='', audioName=''))
+now = int(time.time() * 1000)
+plan = dict(alarmId='check', hour=7, minute=0, exercise='PUSH_UP',
+            goal=5, daily=False, when=0, audio='', audioName='')
 prefs = ET.Element('map')
-ET.SubElement(prefs, 'string', {'name':'alarms'}).text = json.dumps(alarms)
+ET.SubElement(prefs, 'string', {'name':'alarms'}).text = json.dumps([plan])
+ET.SubElement(prefs, 'string', {'name':'queue'}).text = json.dumps([
+    dict(session=111, started=now, plan=plan),
+    dict(session=112, started=0, plan=plan),
+])
 adb('shell', '-T', "run-as net.oddship.movealarm sh -c 'mkdir -p shared_prefs; cat > shared_prefs/alarm.xml'",
     input=ET.tostring(prefs, encoding='utf-8', xml_declaration=True))
-device('am', 'start', '-n', package + '/.MainActivity')
-verify_label('Push-ups · 5 reps')
-shoot('alarms')
 
-tap('+  Add alarm')
-verify_label('New alarm')
-tap('Change challenge, Push-ups')
-verify_label('Jumping jacks')
-tap('Jumping jacks')
-verify_label('Change challenge, Jumping jacks')
-verify_label('10 reps')
-shoot('editor')
-tap('Increase target')
-verify_label('11 reps')
-tap('Change alarm time,', prefix=True)
-tap('Cancel')
-verify_label('11 reps')
-tap('Save alarm')
-verify_label('Jumping jacks · 11 reps')
+def queue():
+    xml=ET.fromstring(adb('shell', 'run-as', package, 'cat', 'shared_prefs/alarm.xml'))
+    return [item['session'] for item in json.loads(xml.findtext("./string[@name='queue']"))]
 
-device('am', 'force-stop', package)
-device('settings', 'put', 'system', 'font_scale', '1.45')
-device('wm', 'size', '640x1440')
-device('wm', 'density', '300')
+def hold_for(duration, leave=False):
+    node = wait_for(lambda: find('Hold to stop'), 'Hold control missing')
+    a,b,c,d = map(int,re.findall(r'\d+',node.get('bounds')))
+    x,y = (a+c)//2, (b+d)//2
+    device('input','swipe',str(x),str(y),str(x),str(y if not leave else max(y-400,0)),str(duration))
+
 device('am', 'start', '-n', package + '/.MainActivity')
-verify_label('Jumping jacks · 11 reps')
-tap('Edit alarm 7:00 am, Jumping jacks')
-verify_label('Edit alarm')
-verify_label('Change challenge, Jumping jacks')
-verify_label('11 reps')
-shoot('editor-large-text')
-tap('Change challenge, Jumping jacks')
-verify_label('Jumping jacks')
-shoot('picker-large-text')
-tap('Dance')
-verify_label('Change challenge, Dance')
-verify_label('15 sec')
-tap('Save alarm')
-verify_label('Dance · 15 sec')
-print('Editor verified at the default and larger text scales', flush=True)
+tap('Open ringing alarm')
+verify_label('Alarm help')
+assert find('Stop alarm') is None
+tap('Alarm help')
+verify_label('Emergency stop')
+tap('Hold to stop')
+assert queue() == [111,112]
+hold_for(1700)
+assert queue() == [111,112]
+hold_for(6000, leave=True)
+assert queue() == [111,112]
+tap('Keep ringing')
+verify_label('Alarm help')
+assert queue() == [111,112]
+tap('Alarm help')
+hold_for(5600)
+verify_label('Alarm stopped')
+assert queue() == [112]
+tap('Next alarm')
+verify_label('Alarm help')
+tap('Alarm help')
+tap('Type instead')
+verify_label('Type STOP to confirm')
+device('input','text','SLEEP')
+tap('Stop alarm')
+assert queue() == [112]
+device('input','keyevent','--longpress','KEYCODE_MOVE_END')
+for _ in range(5):
+    device('input','keyevent','KEYCODE_DEL')
+device('input','text','STOP')
+tap('Stop alarm')
+verify_label('Alarm stopped')
+assert queue() == []
+print('Verified tap, early release, drag-out, cancellation, hold, queued alarm, and typed fallback', flush=True)
