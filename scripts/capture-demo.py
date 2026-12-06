@@ -68,7 +68,8 @@ device('settings', 'put', 'system', 'screen_off_timeout', '1200000')
 device('input', 'keyevent', 'KEYCODE_WAKEUP')
 device('wm', 'dismiss-keyguard')
 
-now = int(time.time() * 1000)
+device('am', 'force-stop', package)
+now = int(device('date', '+%s')) * 1000
 plan = dict(alarmId='check', hour=7, minute=0, exercise='PUSH_UP',
             goal=5, daily=False, when=0, audio='', audioName='')
 prefs = ET.Element('map')
@@ -90,8 +91,16 @@ def hold_for(duration, leave=False):
     x,y = (a+c)//2, (b+d)//2
     device('input','swipe',str(x),str(y),str(x),str(y if not leave else max(y-400,0)),str(duration))
 
+assert queue() == [111,112]
 device('am', 'start', '-n', package + '/.MainActivity')
-tap('Open ringing alarm')
+try:
+    tap('Open ringing alarm')
+except RuntimeError:
+    print('Queue at launch:', queue(), flush=True)
+    tree = ui()
+    if tree is not None:
+        print([(n.get('text'), n.get('content-desc')) for n in tree.iter('node')], flush=True)
+    raise
 verify_label('Alarm help')
 assert find('Stop alarm') is None
 tap('Alarm help')
