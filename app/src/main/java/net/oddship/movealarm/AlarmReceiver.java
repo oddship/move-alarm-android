@@ -20,6 +20,6 @@ public final class AlarmReceiver extends BroadcastReceiver {
         boolean timeChanged = Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action);
         boolean granted = Build.VERSION.SDK_INT >= 31
                 && AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action);
-        store.restore(timeChanged || granted, Intent.ACTION_BOOT_COMPLETED.equals(action));
+        store.restore(timeChanged || granted, Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action));
     }
 }

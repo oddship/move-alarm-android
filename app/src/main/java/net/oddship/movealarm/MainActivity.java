@@ -60,6 +60,9 @@ public final class MainActivity extends ComponentActivity {
     private SetupStep setupStep;
     private AlarmStore store;
     private UpdateFlow updates;
+    private final MorningAssistant assistant = new MorningAssistant(this);
+    private View assistantButton;
+    private boolean available;
     private AlarmStore.Plan draft;
     private AlarmStore.Plan pending;
     private LinearLayout layout;
@@ -107,6 +110,17 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onResume() {
         super.onResume();
         if (draft == null) render();
+        if (!available && store.active() == null) assistant.probe(() -> {
+            available = true;
+            if (assistantButton != null) assistantButton.setVisibility(View.VISIBLE);
+        });
+    }
+
+    @Override protected void onStop() {
+        available = false;
+        assistant.close();
+        if (assistantButton != null) assistantButton.setVisibility(View.GONE);
+        super.onStop();
     }
 
     @Override protected void onPostResume() {
@@ -144,6 +158,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void render() {
+        timer.removeCallbacksAndMessages(null);
         String screen = draft == null ? "alarms" : draft.id() + ":" + setupStep;
         if ("alarms".equals(currentScreen) && currentScroll != null) alarmsScroll = currentScroll.getScrollY();
         int previousScroll = draft == null ? alarmsScroll
@@ -197,7 +212,7 @@ public final class MainActivity extends ComponentActivity {
         sheet.setBackground(surface);
         sheet.setClickable(true);
         FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM);
-        bounds.topMargin = Ui.dp(this, getResources().getConfiguration().screenHeightDp < 630 ? 18 : 110);
+        bounds.topMargin = Ui.dp(this, Ui.compact(this) || getResources().getConfiguration().screenHeightDp < 700 ? 12 : 72);
         frame.addView(sheet, bounds);
         Ui.setInsets(sheet, 16, 8);
 
@@ -219,24 +234,139 @@ public final class MainActivity extends ComponentActivity {
         return frame;
     }
 
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private TextView countdown;
+    private AlarmStore.Plan upcoming;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (draft != null || countdown == null || upcoming == null) return;
+            long remaining = upcoming.when() - System.currentTimeMillis();
+            if (remaining <= 0) {
+                countdown.setText("Alarm due");
+                timer.postDelayed(() -> {
+                    if (draft == null && !upcoming.equals(store.find(upcoming.id()))) render();
+                }, 1500);
+                return;
+            }
+            long minutes = (remaining + 59999) / 60000;
+            String duration = remaining < 60000 ? ((remaining + 999) / 1000) + "s"
+                    : (minutes >= 60 ? minutes / 60 + "h " : "") + minutes % 60 + "m";
+            countdown.setText("Next alarm in " + duration);
+            timer.postDelayed(this, remaining < 60000 ? 1000 : remaining % 60000 + 1);
+        }
+    };
+
+    @Override protected void onPause() {
+        timer.removeCallbacksAndMessages(null);
+        super.onPause();
+    }
+
+    private String dateLabel(long time) {
+        java.time.ZonedDateTime date = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault());
+        return date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+                + " · " + timeText(date.toLocalTime());
+    }
+
+    private boolean fullScreen() {
+        return Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager.class).canUseFullScreenIntent();
+    }
+
+    private boolean audible() {
+        return getSystemService(android.media.AudioManager.class)
+                .getStreamVolume(android.media.AudioManager.STREAM_ALARM) > 0;
+    }
+
+    private void readiness(AlarmStore.Plan plan) {
+        boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        String checks = (store.canSchedule() ? "✓" : "Allow") + "  Exact alarms\n"
+                + (notificationsAllowed() ? "✓" : "Allow") + "  Ringing notifications\n"
+                + (fullScreen() ? "✓" : "Review") + "  Lock-screen alerts\n"
+                + (audible() ? "✓  Alarm volume above zero" : "Alarm volume is zero") + "\n"
+                + (camera ? "✓  Camera permission" : "Camera permission needed for movement") + "\n"
+                + (store.prefs.getBoolean("tried." + plan.exercise(), false) ? "✓  Practised " : "Try ")
+                + plan.exercise().title + "\n\nTest uses " + plan.exercise().title
+                + " and the selected sound. Lock your phone after starting.";
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Alarm check")
+                .setMessage(checks).setNegativeButton("Close", null);
+        if (!store.canSchedule() || !notificationsAllowed()) {
+            dialog.setPositiveButton("Review permissions", (d, i) -> {
+                if (!store.canSchedule()) exactSettings.launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri()));
+                else openNotificationSettings();
+            });
+        } else if (store.active() == null && store.find(AlarmStore.TEST) == null) {
+            dialog.setPositiveButton("Test in 30s", (d, i) -> {
+                if (store.test(plan)) { toast("Test in 30 seconds · Lock your phone"); render(); }
+                else toast("Couldn’t schedule test");
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 34 && !fullScreen()) {
+            dialog.setNeutralButton("Lock screen", (d, i) -> startActivity(
+                    new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, appUri())));
+        } else if (!audible()) {
+            dialog.setNeutralButton("Volume", (d, i) -> startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+        } else if (!camera) {
+            dialog.setNeutralButton("Camera", (d, i) -> startActivity(
+                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri())));
+        }
+        dialog.show();
+    }
+
     private void showAlarms() {
         List<AlarmStore.Plan> alarms = store.plans();
         AlarmStore.Ringing ringing = store.active();
+        upcoming = null;
+        AlarmStore.Plan check = null;
+        for (AlarmStore.Plan plan : alarms) {
+            if (plan.when() > 0 && (upcoming == null || plan.when() < upcoming.when())) upcoming = plan;
+            if (!AlarmStore.TEST.equals(plan.id()) && (check == null || (plan.when() > 0 &&
+                    (check.when() == 0 || plan.when() < check.when())))) check = plan;
+        }
+        AlarmStore.Plan target = check == null ? AlarmStore.Plan.draft() : check;
         boolean showAdd = !alarms.isEmpty() || ringing != null;
+        Ui.space(layout, 10);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = Ui.text(this, "Move Alarm", 30, Ui.WHITE);
+        TextView brand = Ui.text(this, "Move Alarm", Ui.compact(this) ? 22 : 30, Ui.WHITE);
         Ui.heading(brand);
         androidx.core.view.ViewCompat.setAccessibilityHeading(brand, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         if (showAdd) {
-            Button add = Ui.button(this, "+ Add alarm", true);
+            Button add = Ui.button(this, Ui.compact(this) ? "+ Add" : "+ Add alarm", true);
             add.setContentDescription("Add alarm");
             add.setOnClickListener(v -> startAlarm(null));
             header.addView(add, -2, -2);
         }
+        Button more = quietButton("⋮");
+        more.setTextSize(25);
+        more.setTextColor(Ui.WHITE);
+        more.setContentDescription("Alarm setup and updates");
+        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Move Alarm")
+                .setItems(new String[]{"Check setup & test alarm", "Check for updates"}, (d, i) -> {
+                    if (i == 0) readiness(target); else updates.check(true);
+                }).show());
+        header.addView(more, Ui.dp(this, 42), -2);
         layout.addView(header, -1, -2);
-        Ui.space(layout, 12);
+        Ui.space(layout, 18);
+        if (upcoming != null) {
+            LinearLayout dawn = new LinearLayout(this);
+            dawn.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout schedule = Ui.column(this);
+            countdown = Ui.text(this, "", 20, MorningViews.GOLD);
+            Ui.heading(countdown);
+            schedule.addView(countdown);
+            Ui.space(schedule, 6);
+            schedule.addView(Ui.text(this, dateLabel(upcoming.when()), 16, Ui.MUTED));
+            dawn.addView(schedule, new LinearLayout.LayoutParams(0, -2, 1));
+            if (!Ui.compact(this)) dawn.addView(new MorningViews.Sunrise(this), Ui.dp(this, 98), Ui.dp(this, 82));
+            layout.addView(dawn);
+            tick.run();
+            Ui.space(layout, 12);
+        }
+        for (long missed : store.missedTimes()) {
+            Button notice = quietButton("Missed · " + dateLabel(missed) + " · Dismiss");
+            notice.setOnClickListener(v -> { store.acknowledge(missed); render(); });
+            layout.addView(notice);
+        }
         if (!showAdd) showEmptyAlarms();
 
         if (ringing != null) {
@@ -248,6 +378,14 @@ public final class MainActivity extends ComponentActivity {
 
         boolean enabled = false;
         for (AlarmStore.Plan alarm : alarms) {
+            if (AlarmStore.TEST.equals(alarm.id())) {
+                if (alarm.when() > 0) {
+                    Button cancel = quietButton("Cancel test alarm");
+                    cancel.setOnClickListener(v -> { store.delete(alarm); render(); });
+                    layout.addView(cancel);
+                }
+                continue;
+            }
             enabled |= alarm.when() != 0;
             showAlarm(alarm);
             Ui.space(layout, 10);
@@ -263,9 +401,55 @@ public final class MainActivity extends ComponentActivity {
         }
         if (ringing == null) {
             Ui.space(layout, 16);
-            Button checkUpdates = quietButton("Check for updates");
-            checkUpdates.setOnClickListener(v -> updates.check(true));
-            layout.addView(checkUpdates);
+            layout.addView(MorningViews.caption(this, "MORNING"));
+            Ui.space(layout, 10);
+            LinearLayout movement = MorningViews.panel(this, 2);
+            movement.addView(MorningViews.link(this, "Morning routine", "Camera tracking  ·  7 minutes",
+                    () -> startActivity(new Intent(this, RoutineActivity.class))));
+            divider(movement);
+            Habits habits = new Habits(this);
+            LinearLayout history = MorningViews.link(this, "Movement history", "View your activity and streaks",
+                    () -> startActivity(new Intent(this, HabitActivity.class)));
+            LinearLayout week = new LinearLayout(this);
+            java.time.LocalDate today = java.time.LocalDate.now();
+            for (int i = 6; i >= 0; i--) {
+                java.time.LocalDate day = today.minusDays(i);
+                TextView dot = Ui.text(this, day.getDayOfWeek().getDisplayName(TextStyle.NARROW,
+                        Locale.getDefault()), 14, Ui.MUTED);
+                int n = habits.total(day);
+                dot.setGravity(Gravity.CENTER);
+                dot.setContentDescription(day + " · " + habits.summary(day));
+                if (n > 0) dot.setTextColor(Ui.BG);
+                dot.setBackground(new android.graphics.drawable.InsetDrawable(Ui.surface(this,
+                        n > 0 ? MorningViews.GOLD : 0xff382f29,
+                        i == 0 ? MorningViews.GOLD : Color.TRANSPARENT, 14), Ui.dp(this, 3)));
+                week.addView(dot, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
+            }
+            LinearLayout historyBlock = Ui.column(this);
+            historyBlock.addView(history);
+            week.setOnClickListener(v -> history.performClick());
+            week.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));
+            historyBlock.addView(week);
+            movement.addView(historyBlock);
+            divider(movement);
+            movement.addView(MorningViews.link(this, "Camera coach", "Mirror match and guided practice",
+                    () -> CameraCoach.open(this)));
+            layout.addView(movement);
+            assistantButton = MorningViews.link(this, "On-device assistant", "Alarms, routines and briefings",
+                    () -> assistant.menu(plan -> {
+                        draft = plan;
+                        setupStep = null;
+                        render();
+                    }));
+            assistantButton.setVisibility(available ? View.VISIBLE : View.GONE);
+            layout.addView(assistantButton);
+            Ui.space(layout, 10);
+            Button health = quietButton(!audible() ? "Alarm muted · Check setup" :
+                    !fullScreen() ? "Review lock-screen alerts" : "Check setup & test alarm");
+            health.setTextSize(15);
+            if (audible() && fullScreen()) health.setTextColor(Ui.MUTED);
+            health.setOnClickListener(v -> readiness(target));
+            layout.addView(health);
         }
     }
 
@@ -314,34 +498,30 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showAlarm(AlarmStore.Plan alarm) {
+        LinearLayout card = MorningViews.panel(this, 3);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int padding = Ui.dp(this, 14);
+        int padding = Ui.dp(this, 16);
         row.setPadding(padding, padding, padding, padding);
-        row.setBackground(Ui.surface(this, Ui.PANEL, Ui.BORDER, 20));
-
         LinearLayout details = Ui.column(this);
         details.setMinimumHeight(Ui.dp(this, 72));
         details.setGravity(Gravity.CENTER_VERTICAL);
         details.setFocusable(true);
         details.setOnClickListener(v -> { draft = alarm; render(); });
         TextView time = Ui.text(this, clockFace(LocalTime.of(alarm.hour(), alarm.minute())),
-                44, alarm.when() == 0 ? Ui.MUTED : Ui.ACCENT);
+                52, alarm.when() == 0 ? Ui.MUTED : Ui.WHITE);
         Ui.heading(time);
         details.addView(time);
         Ui.space(details, 5);
         if (!alarm.name().isEmpty()) {
-            TextView name = Ui.text(this, alarm.name(), 21, Ui.WHITE);
+            TextView name = Ui.text(this, alarm.name(), 17, MorningViews.GOLD);
             Ui.heading(name);
             details.addView(name);
         }
         String repeat = repeatText(alarm.repeatDays());
+        Ui.space(details, 6);
         details.addView(Ui.text(this, alarm.exercise().title + " · " + alarm.goal() + " "
-                + alarm.exercise().unit, 19, Ui.WHITE));
-        String upcoming = alarm.when() > System.currentTimeMillis()
-                ? " · " + Instant.ofEpochMilli(alarm.when()).atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) : "";
-        details.addView(Ui.text(this, repeat + upcoming, 16, Ui.MUTED));
+                + alarm.exercise().unit, 17, Ui.WHITE));
         String name = alarm.name().isEmpty() ? "" : ", " + alarm.name();
         details.setContentDescription("Edit alarm " + time.getText() + name + ", " + alarm.exercise().title + ", " + repeat);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
@@ -355,7 +535,26 @@ public final class MainActivity extends ComponentActivity {
             else { store.save(alarm, false); render(); }
         });
         row.addView(toggle);
-        layout.addView(row, -1, -2);
+        card.addView(row, -1, -2);
+        divider(card);
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setMinimumHeight(Ui.dp(this, 48));
+        footer.setPadding(padding, 0, padding / 2, 0);
+        footer.addView(Ui.text(this, repeat, 15, Ui.MUTED), new LinearLayout.LayoutParams(0,-2,1));
+        card.addView(footer);
+        layout.addView(card, -1, -2);
+        if (alarm.repeats() && alarm.when() > 0) {
+            boolean undo = store.skipping(alarm);
+            Button skip = quietButton(undo ? "Undo skip" : "Skip next");
+            skip.setContentDescription(skip.getText() + " · " + dateLabel(alarm.when()));
+            skip.setOnClickListener(v -> {
+                if (!store.skip(alarm, undo)) toast("Schedule changed. Check this alarm.");
+                render();
+            });
+            skip.setTextSize(15);
+            footer.addView(skip);
+        }
     }
 
     private void showEditor(LinearLayout page, boolean existing) {
@@ -442,14 +641,17 @@ public final class MainActivity extends ComponentActivity {
         timeValue.setMaxLines(1);
         timeValue.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         timeValue.setAutoSizeTextTypeUniformWithConfiguration(24, 52, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        timeRow.addView(timeValue, new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
+        if (Ui.compact(this)) {
+            timeRow.setOrientation(LinearLayout.VERTICAL);
+            timeRow.addView(timeValue, -1, Ui.dp(this, 76));
+        } else timeRow.addView(timeValue, new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
         Button editTime = Ui.button(this, "Edit time", false);
         editTime.setContentDescription("Change alarm time, " + timeText(time));
         editTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
             draft = draft.withClock(hour, minute);
             render();
         }, draft.hour(), draft.minute(), android.text.format.DateFormat.is24HourFormat(this)).show());
-        timeRow.addView(editTime, -2, -2);
+        timeRow.addView(editTime, Ui.compact(this) ? -1 : -2, -2);
         layout.addView(timeRow, -1, -2);
 
         Button repeat = quietButton("");
@@ -459,7 +661,7 @@ public final class MainActivity extends ComponentActivity {
         refreshRepeatLabel(repeat);
 
         DayOfWeek first = WeekFields.of(Locale.getDefault()).getFirstDayOfWeek();
-        if (getResources().getConfiguration().screenWidthDp >= 388) {
+        if (!Ui.compact(this) && getResources().getConfiguration().screenWidthDp >= 388) {
             addWeekdayRow(first, 7, repeat);
         } else {
             addWeekdayRow(first, 4, repeat);
@@ -481,7 +683,7 @@ public final class MainActivity extends ComponentActivity {
             chip.setMinHeight(Ui.dp(this, 48));
             chip.setMinimumHeight(Ui.dp(this, 48));
             chip.setTextSize(17);
-            chip.setText(day.getDisplayName(count == 7 ? TextStyle.NARROW : TextStyle.SHORT, locale));
+            chip.setText(day.getDisplayName(count == 7 || Ui.compact(this) ? TextStyle.NARROW : TextStyle.SHORT, locale));
             chip.setContentDescription(day.getDisplayName(TextStyle.FULL, locale));
             chip.setChecked((draft.repeatDays() & bit) != 0);
             styleWeekday(chip, chip.isChecked());
@@ -637,6 +839,7 @@ public final class MainActivity extends ComponentActivity {
         EditText field = new EditText(this);
         field.setTextSize(18);
         field.setSingleLine(!multiline);
+        if (multiline) field.setMaxLines(4);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
         field.setHint(multiline ? "Shown when the alarm rings" : "Optional");
@@ -662,6 +865,7 @@ public final class MainActivity extends ComponentActivity {
         Ui.space(page, 8);
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        if (Ui.compact(this)) actions.setOrientation(LinearLayout.VERTICAL);
         if (existing) {
             Button delete = quietButton("Delete");
             delete.setContentDescription("Delete alarm");
@@ -672,7 +876,7 @@ public final class MainActivity extends ComponentActivity {
                         leaveEditor();
                     }).show());
             actions.addView(delete, -2, -2);
-            actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            if (!Ui.compact(this)) actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
         Button save = Ui.button(this, "Save alarm", true);
         save.setMinimumHeight(Ui.dp(this, 54));
@@ -680,7 +884,7 @@ public final class MainActivity extends ComponentActivity {
             if (!existing || draft.when() != 0) requestSave(draft);
             else { store.save(draft, false); leaveEditor(); }
         });
-        actions.addView(save, existing ? -2 : -1, -2);
+        actions.addView(save, existing && !Ui.compact(this) ? -2 : -1, -2);
         page.addView(actions, -1, -2);
     }
 
@@ -845,6 +1049,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (!store.save(pending, true)) { abandonPermission(); return; }
+        if (!audible()) toast("Alarm volume is zero. Check sound settings.");
         pending = null;
         leaveEditor();
         if (Build.VERSION.SDK_INT >= 34 && !store.prefs.getBoolean("askedFullscreen", false)

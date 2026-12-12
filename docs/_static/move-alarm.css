@@ -200,3 +200,25 @@ main .container:has(.move-hero) > .page-actions {
     padding-inline: 1rem;
   }
 }
+
+.move-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin-block: 1.5rem;
+}
+
+.move-gallery figure {
+  margin: 0 auto;
+  max-width: 16rem;
+}
+
+.move-gallery figcaption {
+  margin-top: .8rem;
+  font-size: .94rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 32rem) {
+  .move-gallery { grid-template-columns: 1fr; }
+}

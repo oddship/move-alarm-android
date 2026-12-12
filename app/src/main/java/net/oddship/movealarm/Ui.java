@@ -86,12 +86,30 @@ final class Ui {
         group.addView(new View(group.getContext()), 1, dp(group.getContext(), height));
     }
 
+    static boolean compact(Context context) {
+        android.content.res.Configuration config = context.getResources().getConfiguration();
+        return config.screenWidthDp < 360 || config.fontScale > 1.2f;
+    }
+
+    static android.widget.ScrollView viewport(Context context, LinearLayout content, int h, int v) {
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.setFillViewport(true);
+        setInsets(scroll, h, v);
+        scroll.addView(content, -1, -2);
+        return scroll;
+    }
+
     static void setInsets(View view, int horizontal, int vertical) {
         int h = dp(view.getContext(), horizontal);
         int v = dp(view.getContext(), vertical);
-        view.setOnApplyWindowInsetsListener((target, insets) -> {
-            target.setPadding(h + insets.getSystemWindowInsetLeft(), v + insets.getSystemWindowInsetTop(),
-                    h + insets.getSystemWindowInsetRight(), v + insets.getSystemWindowInsetBottom());
+        // Older Android versions can consume window insets before dispatch to child views.
+        view.setPadding(h, v, h, v);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view, (target, insets) -> {
+            int types = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                    | androidx.core.view.WindowInsetsCompat.Type.ime();
+            androidx.core.graphics.Insets safe = insets.getInsets(types);
+            target.setPadding(h + safe.left, v + safe.top, h + safe.right, v + safe.bottom);
             return insets;
         });
     }
