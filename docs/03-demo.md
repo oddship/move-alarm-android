@@ -27,7 +27,7 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
 <div class="move-gallery">
   <figure>
     <a href="../_static/screenshots/home.webp"><img class="move-screen" src="../_static/screenshots/home.webp" alt="Alarm list with the next countdown, skip control and setup check" loading="lazy"></a>
-    <figcaption><strong>Before bed</strong><br>Check when the next alarm rings. Use Skip next for a day off.</figcaption>
+    <figcaption><strong>Before bed</strong><br>Check the countdown and last seven days. Use Skip next for a day off.</figcaption>
   </figure>
   <figure>
     <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="March in place with a timer, instructions and a preview of shoulder rolls" loading="lazy"></a>
@@ -35,7 +35,7 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
   </figure>
   <figure>
     <a href="../_static/screenshots/history.webp"><img class="move-screen" src="../_static/screenshots/history.webp" alt="Amber weekly activity grid showing six consecutive days and details for the selected day" loading="lazy"></a>
-    <figcaption><strong>Movement history</strong><br>Tap a day to see which challenges and routines you finished.</figcaption>
+    <figcaption><strong>Movement history</strong><br>Tap the seven-day strip on the alarm list to explore a full year. Select a date for details.</figcaption>
   </figure>
   <figure>
     <a href="../_static/screenshots/assistant.webp"><img class="move-screen" src="../_static/screenshots/assistant.webp" alt="Assistant menu with alarm, routine and briefing options" loading="lazy"></a>

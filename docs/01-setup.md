@@ -38,7 +38,7 @@ Complete a real alarm challenge and tap **Start 7-minute routine**, or open the 
 - **Skip next** moves a repeating alarm forward one occurrence. **Undo skip** restores it before the skipped time passes.
 - The home screen shows the next alarm and any missed times, including alarms that rang for ten minutes without dismissal. Tap a missed time to clear it.
 - Tap an alarm to edit it. Use its switch to turn it on or off. Alarms set for the same time ring in order.
-- Tap **Check for updates**, then **Download update** when a new version is available. Follow Android’s installation prompt. The download notification shows progress and lets you open the installer.
+- Open the alarm list’s **⋮** menu and tap **Check for updates**, then **Download update** when a new version is available. Follow Android’s installation prompt. The download notification shows progress and lets you open the installer.
 
 ## Stop an alarm in an emergency
 
@@ -46,12 +46,12 @@ Open **Alarm help**. Hold **Hold to stop** for five seconds and release, or tap 
 
 ## Track a habit
 
-Open **Movement history** and swipe horizontally through 53 weeks. Tap a square for that date’s completed challenges and routines. Dark squares are empty. Brighter squares show one, two, three or at least four completions.
+The alarm list shows the past seven days. Tap the strip or **Movement history** and swipe horizontally through 53 weeks. Tap a square for that date’s completed challenges and routines. Dark squares are empty. Brighter squares show one, two, three or at least four completions.
 
 - A day counts once toward your streak, even if you finish several challenges.
 - Yesterday’s streak stays active while you still have time to move today. Missing a whole local day breaks it.
 - Practice, tests, emergency stops and timeouts earn no credit. A routine counts when its timer finishes with all seven movement intervals intact. You can skip rests. The camera is off during the routine.
-- History starts when you install this version. The app stores daily counts on this phone and trims older weeks as you record activity. **Clear history** erases the counts without changing your alarms.
+- History starts when you install this version. The app stores daily counts on this phone and trims older weeks as you record activity. Open **⋮** in Movement history and choose **Clear history** to erase the counts without changing your alarms.
 
 ## Use the on-device assistant
 
