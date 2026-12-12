@@ -22,10 +22,14 @@ public final class RoutineActivity extends Activity {
     private ProgressBar progress;
     private long elapsed, started, lastEnd;
     private boolean running, skipped, finished;
+    private int[] order = MorningRoutine.DEFAULT;
     private ToneGenerator tone;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        String choice = getIntent().getStringExtra("routine");
+        int[] custom = choice == null ? null : AssistantInput.order(choice);
+        if (custom != null) order = custom;
         if (state != null) {
             elapsed = state.getLong("elapsed");
             skipped = state.getBoolean("skipped");
@@ -128,13 +132,13 @@ public final class RoutineActivity extends Activity {
             tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180);
         lastEnd = phase.end();
         int i = phase.index();
-        MorningRoutine.Move move = MorningRoutine.MOVES[i];
-        stage.setText((running ? "Morning routine" : "Paused") + " · " + (i + 1) + " of " + MorningRoutine.MOVES.length);
+        MorningRoutine.Move move = MorningRoutine.MOVES[order[i]];
+        stage.setText((running ? "Morning routine" : "Paused") + " · " + (i + 1) + " of " + order.length);
         String heading = phase.resting() ? "Rest" : move.title();
         if (!heading.contentEquals(title.getText())) title.setText(heading);
         seconds.setText(phase.remaining() + "s");
         cue.setText(phase.resting() ? "Take a breath." : move.cue());
-        next.setText(i + 1 < MorningRoutine.MOVES.length ? "Up next · " + MorningRoutine.MOVES[i + 1].title()
+        next.setText(i + 1 < order.length ? "Up next · " + MorningRoutine.MOVES[order[i + 1]].title()
                 : "Last round");
         if (running) handler.postDelayed(this::draw, 1000 - time % 1000);
     }

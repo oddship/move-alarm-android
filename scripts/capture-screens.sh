@@ -21,6 +21,17 @@ public final class CaptureActivity extends Activity {
         super.onCreate(state);
         String screen = getIntent().getStringExtra("screen");
         Class<?> activity = RoutineActivity.class;
+        if ("assistant".equals(screen)) {
+            new MorningAssistant(this).menu(plan -> {});
+            return;
+        }
+        if ("home".equals(screen)) {
+            AlarmStore store = new AlarmStore(this);
+            store.migrate();
+            store.save(AlarmStore.Plan.draft().withClock(7, 30).withRepeatDays(31)
+                    .withDetails("Morning stretch", "").withChallenge(Exercise.JACK, 10), true);
+            activity = MainActivity.class;
+        }
         if ("history".equals(screen)) {
             android.content.SharedPreferences.Editor sample = getSharedPreferences("movement", 0).edit();
             java.util.Random rng = new java.util.Random(7);
@@ -45,8 +56,10 @@ JAVA
 fi
 [[ "$1" == capture ]]
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
+adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
 mkdir -p captures
-for screen in history routine; do
+for screen in history routine home assistant; do
   adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
   sleep 3
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true

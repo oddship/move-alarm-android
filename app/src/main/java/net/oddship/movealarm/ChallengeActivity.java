@@ -72,6 +72,9 @@ public final class ChallengeActivity extends ComponentActivity {
     private LinearLayout cameraControls;
     private Button zoomToggle;
     private boolean offerRoutine;
+    private final MorningAssistant assistant = new MorningAssistant(this);
+    private final java.util.Map<String, Integer> cues = new java.util.LinkedHashMap<>();
+    private boolean practiceDone;
     private String cameraKey(String key) { return key + "." + exercise.name(); }
     private Button lensToggle;
     private Camera camera;
@@ -122,6 +125,7 @@ public final class ChallengeActivity extends ComponentActivity {
         session = intent.getLongExtra(AlarmStore.SESSION, 0);
         boolean restored = state != null && state.getLong("session") == session;
         boolean valid = practice || isRinging();
+        practiceDone = restored && state.getBoolean("practiceDone");
         offerRoutine = restored && state.getBoolean("offerRoutine");
         completed = restored && state.getBoolean("completed");
         AlarmStore.Ringing ringing = store.active();
@@ -177,6 +181,7 @@ public final class ChallengeActivity extends ComponentActivity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putLong("session", session);
         state.putBoolean("completed", completed);
+        state.putBoolean("practiceDone", practiceDone);
         state.putBoolean("offerRoutine", offerRoutine);
         state.putBoolean("cameraStarted", cameraStarted);
         state.putBoolean("frontExample", showFrontExample);
@@ -509,9 +514,11 @@ public final class ChallengeActivity extends ComponentActivity {
                                 landmark.getPosition3D().getZ(), landmark.getInFrameLikelihood());
             }
             MovementCounter.Result result = counter.accept(new MovementCounter.Frame(joints), time);
+            if (practice && result.cue() != null) cues.merge(result.cue(), 1, Integer::sum);
             updateScore(result.count());
             message(result.cue());
             if (result.count() >= goal) {
+                practiceDone = practice;
                 if (practice) store.prefs.edit().putBoolean("tried." + exercise, true).apply();
                 if (!practice && isRinging()) {
                     AlarmStore.Ringing active = store.active();
@@ -583,6 +590,14 @@ public final class ChallengeActivity extends ComponentActivity {
         previewView.setVisibility(android.view.View.INVISIBLE);
         practiceGuide.setVisibility(View.INVISIBLE);
         poseToggle.setVisibility(View.GONE);
+        if (practiceDone && !cues.isEmpty()) {
+            assistant.probe(() -> {
+                start.setEnabled(true);
+                start.setVisibility(View.VISIBLE);
+                start.setText("Get a practice tip");
+                start.setOnClickListener(v -> assistant.coach(exercise, cues.toString()));
+            });
+        }
         if (offerRoutine && store.active() == null) {
             start.setEnabled(true);
             start.setText("Start 7-minute routine");
@@ -617,6 +632,7 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        assistant.close();
         handler.removeCallbacks(ringCheck);
         closeCamera();
         super.onDestroy();

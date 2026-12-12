@@ -32,6 +32,16 @@ public class TimingTest {
         assert HabitDays.stats(today, day -> !day.isBefore(today.minusDays(2))).current() == 3;
         assert HabitDays.stats(today, day -> day.isBefore(today.minusDays(1))).current() == 0;
         assert HabitDays.stats(today, day -> day.equals(today)).best() == 1;
+        assert AssistantInput.parseAlarm("07:00 1111100 JACK 10").repeat() == 31;
+        assert AssistantInput.parseAlarm("23:59 0000011 DANCE 120").repeat() == 96;
+        for (String bad : new String[]{"24:05 1111100 JACK 10", "text", "10:00 0000000 JACK 51",
+                "12:60 1111111 DANCE 10", "02:00 0000000 OTHER 10", "07:00 0000000 PUSH_UP 0"})
+            assert AssistantInput.parseAlarm(bad) == null;
+        assert AssistantInput.order("1 1 3 4 5") == null;
+        assert AssistantInput.order("1 2 3 4 8") == null;
+        int[] plan = AssistantInput.order("6 3 1 7 4");
+        assert plan.length == 7 && plan[0] == 0 && plan[6] == 6;
+        for (int move : plan) assert move >= 0 && move < MorningRoutine.MOVES.length;
         System.out.println("Timing checks passed");
     }
 }

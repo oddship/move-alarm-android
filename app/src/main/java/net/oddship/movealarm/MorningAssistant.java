@@ -1,0 +1,126 @@
+package net.oddship.movealarm;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.text.InputFilter;
+import android.widget.EditText;
+import java.util.StringJoiner;
+import java.util.function.Consumer;
+
+final class MorningAssistant {
+    private final Activity screen;
+    private final Nano nano = new Nano();
+    private AlertDialog progress;
+
+    MorningAssistant(Activity screen) { this.screen = screen; }
+
+    void probe(Runnable available) { nano.probe(available); }
+
+    void close() {
+        if (progress != null) progress.dismiss();
+        progress = null;
+        nano.close();
+    }
+
+    void menu(Consumer<AlarmStore.Plan> review) {
+        new AlertDialog.Builder(screen).setTitle("On-device assistant")
+                .setItems(new String[]{"Describe an alarm", "Personalise a routine", "Morning briefing"},
+                        (dialog, which) -> {
+                            if (which == 0) alarm(review);
+                            if (which == 1) routine();
+                            if (which == 2) briefing();
+                        }).setNegativeButton("Close", null).show();
+    }
+
+    private void input(String title, String message, String hint, Consumer<String> submit) {
+        EditText field = new EditText(screen);
+        field.setHint(hint);
+        field.setMaxLines(5);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(600)});
+        new AlertDialog.Builder(screen).setTitle(title).setMessage(message).setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Generate", (dialog, which) -> {
+                    String text = field.getText().toString().trim();
+                    if (!text.isEmpty()) submit.accept(text);
+                }).show();
+    }
+
+    private void ask(String prompt, Consumer<String> answer) {
+        progress = new AlertDialog.Builder(screen).setMessage("Working on this phone…")
+                .setNegativeButton("Cancel", (d, i) -> nano.cancel())
+                .setOnCancelListener(d -> nano.cancel()).show();
+        nano.ask(prompt, result -> {
+            if (progress == null || screen.isFinishing() || screen.isDestroyed()) return;
+            progress.dismiss();
+            progress = null;
+            if (result == null || result.isEmpty()) {
+                show("No response", "The on-device model couldn’t respond. Try again later.");
+                return;
+            }
+            answer.accept(result);
+        });
+    }
+
+    private void show(String title, String text) {
+        new AlertDialog.Builder(screen).setTitle(title).setMessage(text).setPositiveButton("Done", null).show();
+    }
+
+    private void alarm(Consumer<AlarmStore.Plan> review) {
+        input("Describe an alarm", "Check the time, days and challenge before saving.",
+                "Weekdays at 7 am, ten jumping jacks", text ->
+                ask("Extract a wake-up alarm. Return only HH:mm DDDDDDD EXERCISE GOAL. "
+                        + "24-hour clock. Seven binary digits Monday through Sunday. Once = 0000000, "
+                        + "weekdays = 1111100, daily = 1111111. Exercise is PUSH_UP, JACK or DANCE. "
+                        + "Default to PUSH_UP 5. Goal is reps or seconds for dance. No repeat means once. "
+                        + "If time is missing or a date cannot be represented return INVALID. "
+                        + "Example: 07:30 1111100 JACK 10. Request: " + text, output -> {
+                    AssistantInput.Alarm alarm = AssistantInput.parseAlarm(output);
+                    if (alarm == null) {
+                        show("Couldn’t read that alarm", "Try a time with AM or PM and a weekday or repeat pattern.");
+                        return;
+                    }
+                    review.accept(AlarmStore.Plan.draft().withClock(alarm.hour(), alarm.minute())
+                            .withRepeatDays(alarm.repeat()).withChallenge(Exercise.valueOf(alarm.exercise()), alarm.goal()));
+                }));
+    }
+
+    private void routine() {
+        input("Personalise a routine", "Uses your last seven days of completions on this phone. Preview all seven minutes before starting.",
+                "Quiet movements for a small room", text ->
+                ask("Choose five distinct movement numbers for a morning routine with a fixed warmup and cooldown. "
+                        + "Return only five numbers separated by spaces. 1 shoulder rolls, 2 side steps, "
+                        + "3 heel raises, 4 step jacks, 5 knee lifts, 6 arm circles, 7 heel taps. "
+                        + "Use recent activity to vary movement. Recent activity: " + new Habits(screen).recent()
+                        + " Preference: " + text, output -> {
+                    int[] order = AssistantInput.order(output);
+                    if (order == null) {
+                        show("Couldn’t build a routine", "Try another description or use the standard routine.");
+                        return;
+                    }
+                    StringJoiner list = new StringJoiner("\n");
+                    for (int i = 0; i < order.length; i++)
+                        list.add((i + 1) + ". " + MorningRoutine.MOVES[order[i]].title());
+                    new AlertDialog.Builder(screen).setTitle("Your seven minutes")
+                            .setMessage(list + "\n\n45 seconds moving · 15 seconds rest")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Start", (d, i) -> screen.startActivity(
+                                    new Intent(screen, RoutineActivity.class).putExtra("routine", output))).show();
+                }));
+    }
+
+    private void briefing() {
+        input("Morning briefing", "Summarise your own notes locally. No calendar or inbox access.",
+                "9 am stand-up, send drawings by lunch, groceries", text ->
+                ask("Turn the following notes into a concise morning briefing in time order. "
+                        + "Use only facts in the notes. Preserve dates and times. Do not invent tasks. Notes: " + text,
+                        output -> show("Morning briefing · AI", output)));
+    }
+
+    void coach(Exercise exercise, String signals) {
+        ask("Give one short camera placement tip for next practice. Use the detector feedback below. "
+                + "No medical or form assessment. If there is no framing issue, reinforce the setup. "
+                + exercise.title + ". " + exercise.instructions + " Detector cues: " + signals,
+                output -> show("Practice tip · AI", output));
+    }
+}

@@ -9,9 +9,12 @@ final class MorningRoutine {
         new Move("Heel raises", "Hold a steady support. Lift both heels, then lower slowly."),
         new Move("Step jacks", "Step one foot out as you lift your arms. Return and switch sides."),
         new Move("Knee lifts", "Lift one knee at a time at a comfortable pace."),
-        new Move("Easy walk", "Slow your steps, relax your shoulders and breathe normally.")
+        new Move("Easy walk", "Slow your steps, relax your shoulders and breathe normally."),
+        new Move("Heel taps", "Tap one heel forward, return, then switch feet."),
+        new Move("Arm circles", "Make small circles with relaxed arms.")
     };
-    static final long TOTAL = MOVES.length * 60_000L;
+    static final int[] DEFAULT = {0, 1, 2, 3, 4, 5, 6};
+    static final long TOTAL = DEFAULT.length * 60_000L;
     record Phase(int index, boolean resting, long remaining, long end) {}
     static Phase at(long elapsed) {
         if (elapsed >= TOTAL) return null;

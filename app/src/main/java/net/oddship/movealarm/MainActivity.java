@@ -60,6 +60,9 @@ public final class MainActivity extends ComponentActivity {
     private SetupStep setupStep;
     private AlarmStore store;
     private UpdateFlow updates;
+    private final MorningAssistant assistant = new MorningAssistant(this);
+    private Button assistantButton;
+    private boolean available;
     private AlarmStore.Plan draft;
     private AlarmStore.Plan pending;
     private LinearLayout layout;
@@ -107,6 +110,17 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onResume() {
         super.onResume();
         if (draft == null) render();
+        if (store.active() == null) assistant.probe(() -> {
+            available = true;
+            if (assistantButton != null) assistantButton.setVisibility(View.VISIBLE);
+        });
+    }
+
+    @Override protected void onStop() {
+        available = false;
+        assistant.close();
+        if (assistantButton != null) assistantButton.setVisibility(View.GONE);
+        super.onStop();
     }
 
     @Override protected void onPostResume() {
@@ -378,6 +392,14 @@ public final class MainActivity extends ComponentActivity {
             Button history = quietButton("Movement history");
             history.setOnClickListener(v -> startActivity(new Intent(this, HabitActivity.class)));
             layout.addView(history);
+            assistantButton = quietButton("On-device assistant");
+            assistantButton.setVisibility(available ? View.VISIBLE : View.GONE);
+            assistantButton.setOnClickListener(v -> assistant.menu(plan -> {
+                draft = plan;
+                setupStep = null;
+                render();
+            }));
+            layout.addView(assistantButton);
             Button checkUpdates = quietButton("Check for updates");
             checkUpdates.setOnClickListener(v -> updates.check(true));
             layout.addView(checkUpdates);
