@@ -13,7 +13,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -52,15 +51,7 @@ final class AlarmStore {
         long nextTime() { return nextTime(ZonedDateTime.now()); }
 
         long nextTime(ZonedDateTime now) {
-            LocalDate today = now.toLocalDate();
-            LocalTime time = LocalTime.of(hour, minute);
-            for (int offset = 0; offset <= 7; offset++) {
-                LocalDate date = today.plusDays(offset);
-                if (repeats() && (repeatDays & dayBit(date.getDayOfWeek())) == 0) continue;
-                ZonedDateTime candidate = date.atTime(time).atZone(now.getZone());
-                if (candidate.isAfter(now)) return candidate.toInstant().toEpochMilli();
-            }
-            throw new IllegalStateException("No upcoming alarm day");
+            return AlarmTimes.next(hour, minute, repeatDays, now);
         }
 
         Plan withTime(long time) {
@@ -153,7 +144,7 @@ final class AlarmStore {
     }
 
     private Plan details(Plan plan) {
-        if (!unlocked(context)) return plan;
+        if (prefs == schedule) return plan;
         String raw = prefs.getString("details." + plan.id(), null);
         if (raw == null) return plan;
         try {
@@ -281,7 +272,10 @@ final class AlarmStore {
         }
         long now = System.currentTimeMillis();
         for (Plan plan : plans()) {
-            if (plan.when() == 0) continue;
+            if (plan.when() == 0) {
+                if (afterBoot && TEST.equals(plan.id())) delete(plan);
+                continue;
+            }
             if (TEST.equals(plan.id())) {
                 if (afterBoot || plan.when() <= now) delete(plan);
                 else register(plan);
@@ -308,8 +302,7 @@ final class AlarmStore {
     boolean fire(String id, long when) {
         Plan current = find(id);
         if (current == null || when == 0 || current.when() != when) return false;
-        if (TEST.equals(id)) { update(current.withTime(0)); }
-        else if (!current.repeats() || !save(current, true)) save(current, false);
+        if (!current.repeats() || !save(current, true)) save(current, false);
 
         List<Ringing> queue = rings();
         long now = System.currentTimeMillis();
@@ -322,7 +315,10 @@ final class AlarmStore {
     }
 
     void missed(Plan plan) {
-        if (!TEST.equals(plan.id())) schedule.edit().putLong("missed." + plan.when(), plan.when()).commit();
+        if (TEST.equals(plan.id())) return;
+        schedule.edit().putLong("missed." + plan.when(), plan.when()).commit();
+        List<Long> times = missedTimes();
+        for (int i = 10; i < times.size(); i++) acknowledge(times.get(i));
     }
 
     List<Long> missedTimes() {
@@ -380,7 +376,7 @@ final class AlarmStore {
     private void writePlans(List<Plan> plans) {
         JSONArray data = new JSONArray();
         try {
-            SharedPreferences.Editor privateData = unlocked(context) ? prefs.edit() : null;
+            SharedPreferences.Editor privateData = prefs == schedule ? null : prefs.edit();
             for (Plan plan : plans) {
                 data.put(minimal(plan).json());
                 if (privateData != null) privateData.putString("details." + plan.id(), plan.json().toString());

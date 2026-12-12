@@ -25,11 +25,18 @@ Choose the built-in tone, your phone’s default alarm sound, or an audio file. 
 
 ## Test it with your phone locked
 
-Set a test alarm a minute or two ahead and lock your phone. When it rings, tap the alarm notification if needed. Tap **Start camera** and complete the challenge.
+Tap **Check setup & test alarm**, review permissions and volume, then choose **Test in 30s** and lock your phone. The test uses your next alarm’s challenge, sound and vibration. You can cancel the test without changing your schedule. When it rings, tap the alarm notification if needed. Tap **Start camera** and complete the challenge.
 
-If the alarm stays quiet, check your alarm volume and tap **Review alarm permissions** in Move Alarm if it appears. After restarting your phone, unlock it once so Move Alarm can restore your alarms.
+If the alarm stays quiet, check your alarm volume and tap **Review alarm permissions** in Move Alarm if it appears. After a restart, alarms can ring before the first unlock with the built-in sound and a simple stop button. Unlock to use the camera and your usual sound for subsequent alarms.
+
+## Keep moving
+
+Complete a real alarm challenge and tap **Start 7-minute routine**, or open the routine from the alarm list. The alarm has stopped and the camera is off. Each minute includes 45 seconds of movement and 15 seconds of rest. A short beep uses media volume. Pause, skip an interval or finish whenever you like. Leaving the screen pauses the timer.
 
 ## Manage and update
+
+- **Skip next** moves a repeating alarm forward one occurrence. **Undo skip** restores it before the skipped time passes.
+- The home screen shows the next alarm and any missed times, including alarms that rang for ten minutes without dismissal. Tap a missed time to clear it.
 
 - Tap an alarm to edit it. Use its switch to turn it on or off. Alarms set for the same time ring in order.
 - Tap **Check for updates**, then **Download update** when a new version is available. Follow Android’s installation prompt. The download notification shows progress and lets you open the installer.

@@ -16,9 +16,9 @@ In the alarm editor, tap **Practice**, then **Start camera**. Prop up your phone
 
 ## Fit in the frame from closer up
 
-After you tap **Start camera**, toggle **Wide frame** to see the whole camera image. When the selected camera supports zooming out, Move Alarm uses its widest zoom and displays the ratio, such as **0.5×**. Tap **Front camera** to try the rear camera if you need more room, then turn the phone around so that lens faces you.
+After you tap **Start camera**, look for the zoom button, for example **1× → 0.5×**. It appears only on lenses that can zoom out. When the selected camera supports zooming out, Move Alarm uses its widest zoom and displays the ratio, such as **0.5×**. Tap **Front camera** to try the rear camera if you need more room, then turn the phone around so that lens faces you.
 
-Move Alarm remembers both choices for practice and alarms. Tap **Wide frame** again to return to the full-screen view.
+Move Alarm remembers the lens per exercise and the zoom choice per lens. Tap the zoom ratio again to return to 1×.
 
 ## If the counter stalls
 

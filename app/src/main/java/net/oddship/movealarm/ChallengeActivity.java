@@ -102,7 +102,10 @@ public final class ChallengeActivity extends ComponentActivity {
             if (practice || completed || isFinishing()) return;
             if (!isRinging()) {
                 AlarmStore.Ringing active = store.active();
-                if (active != null && active.token() == session) dismissAlarm();
+                if (active != null && active.token() == session) {
+                    store.missed(active.plan());
+                    dismissAlarm();
+                }
                 showStopped("Alarm ended");
             } else {
                 handler.postDelayed(this, 1000);
@@ -126,8 +129,8 @@ public final class ChallengeActivity extends ComponentActivity {
         exercise = practice ? Exercise.parse(intent.getStringExtra(AlarmStore.EXERCISE)) : plan.exercise();
         goal = practice ? intent.getIntExtra(AlarmStore.GOAL, exercise.defaultGoal) : plan.goal();
         showPose = store.prefs.getBoolean("showPose", true);
-        wideFrame = store.prefs.getBoolean(cameraKey("wideFrame"), store.prefs.getBoolean("wideFrame", false));
         rearCamera = store.prefs.getBoolean(cameraKey("rearCamera"), store.prefs.getBoolean("rearCamera", false));
+        wideFrame = store.prefs.getBoolean(cameraKey("wideFrame." + rearCamera), store.prefs.getBoolean("wideFrame", false));
         imageTransform.setUsingRotationDegrees(true);
         goal = Math.max(1, Math.min(goal, exercise.maxGoal()));
         int progress = restored ? state.getInt("progress") : 0;
@@ -365,9 +368,10 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     private void changeCameraView(boolean wide, boolean rear) {
+        if (rear != rearCamera) wide = store.prefs.getBoolean(cameraKey("wideFrame." + rear), false);
         wideFrame = wide;
         rearCamera = rear;
-        store.prefs.edit().putBoolean(cameraKey("wideFrame"), wide).putBoolean(cameraKey("rearCamera"), rear).apply();
+        store.prefs.edit().putBoolean(cameraKey("wideFrame." + rear), wide).putBoolean(cameraKey("rearCamera"), rear).apply();
         counter.pauseTracking();
         closeCamera();
         updatePreviewScale();
@@ -415,6 +419,12 @@ public final class ChallengeActivity extends ComponentActivity {
                 }
                 canSwitchCamera = hasFront && hasRear;
                 rearCamera = hasRear && (rearCamera || !hasFront);
+                CameraSelector selected = rearCamera ? rear : front;
+                ZoomState limits = provider.getCameraInfo(selected).getZoomState().getValue();
+                if (wideFrame && limits != null && limits.getMinZoomRatio() >= .99f) {
+                    wideFrame = false;
+                    updatePreviewScale();
+                }
                 detector = PoseDetection.getClient(new PoseDetectorOptions.Builder()
                         .setDetectorMode(PoseDetectorOptions.STREAM_MODE).build());
                 ViewPort viewport = previewView.getViewPort();
@@ -571,6 +581,7 @@ public final class ChallengeActivity extends ComponentActivity {
         practiceGuide.setVisibility(View.INVISIBLE);
         poseToggle.setVisibility(View.GONE);
         if (offerRoutine && store.active() == null) {
+            start.setEnabled(true);
             start.setText("Start 7-minute routine");
             start.setVisibility(View.VISIBLE);
             start.setOnClickListener(v -> {
