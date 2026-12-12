@@ -1,6 +1,6 @@
 ---
 title: Demo
-description: Walk through the alarm editor and explore illustrated jumping jacks, push-ups, and dance poses.
+description: Explore the alarm list, seven-minute routine, movement calendar and on-device assistant.
 ---
 
 # See Move Alarm in action
@@ -18,6 +18,43 @@ description: Walk through the alarm editor and explore illustrated jumping jacks
     <p><a href="../setup/">Read the setup guide</a></p>
   </div>
   <a class="move-hero-screen" href="../_static/screenshots/alarm-sheet.webp"><img class="move-screen" src="../_static/screenshots/alarm-sheet.webp" alt="Alarm editor with a large clock, weekday buttons, and a push-up target" width="648" height="1440"></a>
+</div>
+
+## A morning with Move Alarm
+
+Tap any screen to enlarge it. These captures use sample alarm and activity data on an Android emulator.
+
+<div class="move-gallery">
+  <figure>
+    <a href="../_static/screenshots/home.webp"><img class="move-screen" src="../_static/screenshots/home.webp" alt="Alarm list with the next countdown, skip control and setup check" loading="lazy"></a>
+    <figcaption><strong>Before bed</strong><br>Check the countdown and last seven days. Use Skip next for a day off.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="March in place with a timer, instructions and a preview of shoulder rolls" loading="lazy"></a>
+    <figcaption><strong>After the challenge</strong><br>Start an optional seven-minute routine. The alarm is silent and the camera is off.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/history.webp"><img class="move-screen" src="../_static/screenshots/history.webp" alt="Amber weekly activity grid showing six consecutive days and details for the selected day" loading="lazy"></a>
+    <figcaption><strong>Movement history</strong><br>Tap the seven-day strip on the alarm list to explore a full year. Select a date for details.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/assistant.webp"><img class="move-screen" src="../_static/screenshots/assistant.webp" alt="Assistant menu with alarm, routine and briefing options" loading="lazy"></a>
+    <figcaption><strong>On-device assistant</strong><br>Menu preview with simulated availability. The options appear when Gemini Nano is ready.</figcaption>
+  </figure>
+</div>
+
+[How activity counts](../setup/#track-a-habit) · [Try the assistant](../setup/#use-the-on-device-assistant)
+
+## Play Mirror match
+
+<div class="move-first-alarm">
+  <div>
+    <h3>Six poses, one round</h3>
+    <p>Open <strong>Camera coach</strong> and copy the figure. Hold the pose for a beat to unlock the next one. Only your shoulders and hands need to fit in the shot.</p>
+    <p>Play a shuffled sequence or ask the on-device assistant to mix one. Turn on voice cues to play from across the room.</p>
+    <p><a href="../camera/#mirror-match">How to play</a></p>
+  </div>
+  <a class="move-hero-screen" href="../_static/screenshots/mirror.webp"><img class="move-screen" src="../_static/screenshots/mirror.webp" alt="Mirror match before the camera starts, with a wings-out target and optional voice coach" loading="lazy"></a>
 </div>
 
 ## Try the pose overlay
