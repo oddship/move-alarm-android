@@ -72,7 +72,7 @@ public final class RoutineActivity extends ComponentActivity {
         page.addView(phases, -1, -2);
         Ui.space(page, 16);
         guide = new CameraCoach.Figure(this);
-        int artHeight = Math.max(150, Math.min(275, getResources().getConfiguration().screenHeightDp / 3));
+        int artHeight = Ui.compact(this) ? 148 : Math.max(150, Math.min(275, getResources().getConfiguration().screenHeightDp / 3));
         page.addView(guide, -1, Ui.dp(this, artHeight));
         view = new PreviewView(this);
         view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
@@ -86,11 +86,16 @@ public final class RoutineActivity extends ComponentActivity {
         LinearLayout controls = MorningViews.panel(this, 14);
         page.addView(controls, -1, -2);
         cue = label(controls, 18, Ui.WHITE);
-        next = label(controls, 15, Ui.MUTED);
+        boolean compact = Ui.compact(this);
+        if (!compact) next = label(controls, 15, Ui.MUTED);
         Ui.space(controls, 6);
         start = Ui.button(this, "Start camera", true);
         start.setOnClickListener(v -> { if (running) pause(); else begin(); });
         addAction(controls, start);
+        if (compact) {
+            Ui.space(controls, 10);
+            next = label(controls, 15, Ui.MUTED);
+        }
         timer = Ui.button(this, "Timer only · no habit credit", false);
         timer.setBackground(Ui.ripple(this));
         timer.setTextColor(Ui.MUTED);
@@ -119,7 +124,7 @@ public final class RoutineActivity extends ComponentActivity {
         recap.setVisibility(View.GONE);
         recap.setOnClickListener(v -> assistant.followUp(summary()));
         addAction(controls, recap);
-        Button stop = Ui.button(this, "Back to alarms", false);
+        Button stop = Ui.button(this, "Finish", false);
         stop.setBackground(Ui.ripple(this));
         stop.setOnClickListener(v -> finish());
         addAction(controls, stop);

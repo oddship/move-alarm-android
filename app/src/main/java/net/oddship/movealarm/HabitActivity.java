@@ -60,20 +60,23 @@ public final class HabitActivity extends Activity {
         int[] numbers = {stats.current(), stats.best(), stats.days()};
         String[] names = {"Day streak", "Best streak", "Active days"};
         for (int i = 0; i < numbers.length; i++) {
-            LinearLayout group = Ui.column(this);
-            TextView value = Ui.text(this, String.valueOf(numbers[i]), 34, i == 0 ? MorningViews.GOLD : Ui.WHITE);
-            Ui.heading(value);
-            group.addView(value);
-            Ui.space(group, 4);
-            group.addView(Ui.text(this, names[i], 14, Ui.MUTED));
             if (Ui.compact(this)) {
-                group.setOrientation(LinearLayout.HORIZONTAL);
-                group.setGravity(Gravity.CENTER_VERTICAL);
-                group.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 12), 1));
-                metrics.addView(group, -1, -2);
-            } else metrics.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView row = Ui.text(this, numbers[i] + "  ·  " + names[i], 18,
+                        i == 0 ? MorningViews.GOLD : Ui.WHITE);
+                Ui.heading(row);
+                metrics.addView(row, -1, -2);
+                Ui.space(metrics, 6);
+            } else {
+                LinearLayout group = Ui.column(this);
+                TextView value = Ui.text(this, String.valueOf(numbers[i]), 34, i == 0 ? MorningViews.GOLD : Ui.WHITE);
+                Ui.heading(value);
+                group.addView(value);
+                Ui.space(group, 4);
+                group.addView(Ui.text(this, names[i], 14, Ui.MUTED));
+                metrics.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+            }
         }
-        page.addView(metrics);
+        page.addView(metrics, -1, -2);
         Ui.space(page, 26);
         LinearLayout calendar = MorningViews.panel(this, 14);
         calendar.addView(MorningViews.caption(this, "LAST 53 WEEKS"));

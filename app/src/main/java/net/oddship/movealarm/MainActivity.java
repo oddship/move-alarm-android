@@ -326,12 +326,12 @@ public final class MainActivity extends ComponentActivity {
         Ui.space(layout, 10);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = Ui.text(this, "Move Alarm", 30, Ui.WHITE);
+        TextView brand = Ui.text(this, "Move Alarm", Ui.compact(this) ? 22 : 30, Ui.WHITE);
         Ui.heading(brand);
         androidx.core.view.ViewCompat.setAccessibilityHeading(brand, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         if (showAdd) {
-            Button add = Ui.button(this, "+ Add alarm", true);
+            Button add = Ui.button(this, Ui.compact(this) ? "+ Add" : "+ Add alarm", true);
             add.setContentDescription("Add alarm");
             add.setOnClickListener(v -> startAlarm(null));
             header.addView(add, -2, -2);

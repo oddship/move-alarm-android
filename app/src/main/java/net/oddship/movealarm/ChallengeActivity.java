@@ -287,7 +287,7 @@ public final class ChallengeActivity extends ComponentActivity {
                 practiceExample.setContentDescription(exercise.exampleDescription);
             }
         }
-        int guideHeight = Ui.dp(this, practice ? 174 : 96);
+        int guideHeight = Ui.dp(this, practice ? (Ui.compact(this) ? 130 : 174) : 96);
         chrome.addView(practiceGuide, new LinearLayout.LayoutParams(-1, guideHeight, 1));
         Ui.space(chrome, 12);
 
@@ -302,7 +302,7 @@ public final class ChallengeActivity extends ComponentActivity {
         bottom.addView(cue, -1, -2);
         Ui.space(bottom, 8);
         sound = CoachVoice.toggle(this, voice);
-        bottom.addView(sound, -1, -2);
+        if (!Ui.compact(this)) bottom.addView(sound, -1, -2);
 
         Ui.space(bottom, 10);
         start = Ui.button(this, "Start camera", true);
@@ -352,6 +352,10 @@ public final class ChallengeActivity extends ComponentActivity {
         leaveParams.setMarginStart(Ui.dp(this, 7));
         controls.addView(leave, leaveParams);
         bottom.addView(controls);
+        if (Ui.compact(this)) {
+            Ui.space(bottom, 6);
+            bottom.addView(sound, -1, -2);
+        }
         chrome.addView(bottom, -1, -2);
 
         setContentView(screen);
@@ -661,6 +665,7 @@ public final class ChallengeActivity extends ComponentActivity {
         start.setVisibility(android.view.View.GONE);
         previewView.setVisibility(android.view.View.INVISIBLE);
         practiceGuide.setVisibility(View.GONE);
+        ((LinearLayout) practiceGuide.getParent()).setGravity(Gravity.CENTER_VERTICAL);
         poseToggle.setVisibility(View.GONE);
         if (sound != null) sound.setVisibility(View.GONE);
         if (round != null) {

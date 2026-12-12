@@ -47,9 +47,11 @@ public final class CaptureActivity extends Activity {
             else helper.menu(plan -> {});
             return;
         }
+        if ("editor".equals(screen) || "setup".equals(screen)) activity = MainActivity.class;
         if ("home".equals(screen)) {
             AlarmStore store = new AlarmStore(this);
             store.migrate();
+            for (AlarmStore.Plan old : store.plans()) store.delete(old);
             store.save(AlarmStore.Plan.draft().withClock(7, 30).withRepeatDays(31)
                     .withDetails("Morning stretch", "").withChallenge(Exercise.JACK, 10), true);
             activity = MainActivity.class;
@@ -78,8 +80,6 @@ JAVA
 fi
 [[ "$1" == capture ]]
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
-adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
 mkdir -p captures
 for size in regular compact; do
   prefix=""
@@ -90,9 +90,28 @@ for size in regular compact; do
     adb shell settings put system font_scale 1.35
     sleep 2
   fi
-for screen in history routine home assistant mirror coach input practice; do
+  adb shell pm clear net.oddship.movealarm
+  adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
+  adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
+for screen in setup history routine home editor assistant mirror coach input practice; do
   adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
   sleep 3
+  if [[ "$screen" == editor || "$screen" == setup ]]; then
+    adb shell uiautomator dump /sdcard/controls.xml
+    adb exec-out cat /sdcard/controls.xml > /tmp/controls.xml
+    read -r x y < <(python3 - "$screen" <<'PYTHON'
+import sys, re, xml.etree.ElementTree as ET
+target = 'Add alarm' if sys.argv[1] == 'editor' else 'Get started'
+for el in ET.parse('/tmp/controls.xml').iter('node'):
+    if target in [el.get('text'), el.get('content-desc')]:
+        a,b,c,d = map(int,re.findall(r'\d+',el.get('bounds')))
+        print((a+c)//2,(b+d)//2)
+        break
+PYTHON
+)
+    adb shell input tap "$x" "$y"
+    sleep 1
+  fi
   if [[ "$screen" == input ]]; then
     adb shell input text "Walk%sat%s7am"
     adb shell uiautomator dump /sdcard/form.xml
