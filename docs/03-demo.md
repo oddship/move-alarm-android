@@ -45,6 +45,18 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
 
 [How activity counts](../setup/#track-a-habit) · [Try the assistant](../setup/#use-the-on-device-assistant)
 
+## Play Mirror match
+
+<div class="move-first-alarm">
+  <div>
+    <h3>Six poses, one round</h3>
+    <p>Open <strong>Camera coach</strong> and copy the figure. Hold the pose for a beat to unlock the next one. Only your shoulders and hands need to fit in the shot.</p>
+    <p>Play a shuffled sequence or ask the on-device assistant to mix one. Turn on voice cues to play from across the room.</p>
+    <p><a href="../camera/#mirror-match">How to play</a></p>
+  </div>
+  <a class="move-hero-screen" href="../_static/screenshots/mirror.webp"><img class="move-screen" src="../_static/screenshots/mirror.webp" alt="Mirror match before the camera starts, with a wings-out target and optional voice coach" loading="lazy"></a>
+</div>
+
 ## Try the pose overlay
 
 Toggle the joint markers below. Turn on **Pose overlay** in **Practice** to check your own framing.

@@ -59,9 +59,10 @@ When Gemini Nano is ready, **On-device assistant** appears in the alarm list. Mo
 
 | Action | Try it |
 | --- | --- |
+| **Mix a mirror round** | Describe a six-pose pattern. Preview it before opening the camera. [How to play](../camera/#mirror-match) |
 | **Describe an alarm** | Enter “Weekdays at 7 am, ten jumping jacks”. Review the generated time, repeat days and target in the editor, then tap **Save alarm**. |
 | **Personalise a routine** | Enter “Quiet movements in a small room”. The model uses seven days of completion counts to choose five movements. Review the sequence before starting. Marching and a cooldown bookend every routine. |
 | **Morning briefing** | Paste a short note such as “Stand-up at 9, collect parcel by noon”. Check the summary against your original. This feature has no inbox or calendar access. |
-| **Get a practice tip** | Finish a camera practice and request a framing tip. Only the exercise instructions and counts of detector cues go to the model. Camera frames stay out of the prompt. |
+| **Get a practice tip** | Finish a camera practice and request a framing tip. The model receives exercise instructions, tracking statistics and detector cue counts. Camera frames stay out of the prompt. |
 
 Generated suggestions can be wrong. If the model is busy or returns an invalid alarm or routine, use the regular controls. The model cannot change a saved alarm or dismiss a ringing one.

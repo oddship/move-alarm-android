@@ -27,3 +27,4 @@
 - Check Gemini Nano availability at runtime. Keep prompts optional and local, with no automatic model downloads. Validate generated values against supported exercises and limits. Require review before saving alarms or starting a suggested routine.
 - Count real challenge completions and finished routines by local date. Exclude practice, tests, emergency stops and skipped movement intervals. Keep daily counts in credential-protected storage.
 - Label sample calendar data and simulated model availability in screenshots. A menu screenshot does not verify model inference.
+- Camera coach sessions are practice only. Voice is opt-in per session and requires an offline voice. Mirror match validates six fixed pose IDs and resets a hold on tracking loss. Keep pose decisions local and independent of model output.

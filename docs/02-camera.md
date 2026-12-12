@@ -28,4 +28,21 @@ Pose detection runs on your phone. Camera frames are discarded after processing.
 
 ## Get a practice tip
 
-On phones with Gemini Nano ready, finish a practice and tap **Get a practice tip**. Move Alarm sends a tally of the detector’s cues to the on-device model. It can suggest a framing adjustment based on those cues. It does not see video or assess your exercise form.
+On phones with Gemini Nano ready, finish a practice and tap **Get a practice tip**. Move Alarm shares the practice summary and a tally of detector cues with the on-device model. It can suggest a framing adjustment based on those cues. It does not see video or assess your exercise form.
+
+## Camera coach
+
+Open **Camera coach** on the alarm list to practise without setting an alarm. Choose push-ups, jumping jacks or dance. Tap **Voice coach off** to turn on spoken reminders, rep counts and five-second dance milestones. Voice starts off each session and needs an installed offline English voice. Screen cues work without speech.
+
+After practice, the screen shows elapsed tracking time and an estimate of how often the detector could see the required joints. These numbers describe camera tracking, not your technique. On a supported phone, tap **Get a practice tip** to ask Gemini Nano for a short recap based on those numbers and the detector cues.
+
+## Mirror match
+
+1. Choose **Camera coach → Mirror match**. Prop up the phone facing you. Keep both shoulders and wrists visible.
+2. Tap **Start camera**. Copy the figure. For one-handed poses, use your own left or right hand as named on screen.
+3. Hold each pose for 0.6 seconds to advance. If a hand leaves the frame, the current hold resets. There is no countdown to beat.
+4. Finish all six poses and tap **Play again** for a shuffled sequence.
+
+For a custom round, open **On-device assistant → Mix a mirror round** and try “Alternate left and right, then finish with wings”. Review the six poses and tap **Preview**. The model chooses from five fixed poses. If the sequence fails validation, the app offers a shuffled round. The camera starts only when you tap **Start camera**.
+
+Neither practice nor Mirror match changes the alarm schedule or earns streak credit. The game uses local shoulder and wrist positions. Images and coordinates stay out of AI prompts.

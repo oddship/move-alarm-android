@@ -6,7 +6,7 @@ A free, open-source Android alarm with no ads. Stop it by doing push-ups, jumpin
 
 <a href="https://oddship.github.io/move-alarm-android/demo/"><img src="docs/_static/screenshots/alarm-sheet.webp" width="240" alt="Move Alarm editor with weekday buttons and a wake-up challenge"></a>
 
-[Movement history](docs/01-setup.md#track-a-habit) · [Optional Gemini Nano features](docs/01-setup.md#use-the-on-device-assistant)
+[Camera coach](docs/02-camera.md#camera-coach) · [Movement history](docs/01-setup.md#track-a-habit) · [Optional Gemini Nano features](docs/01-setup.md#use-the-on-device-assistant)
 
 ## Build
 
