@@ -89,6 +89,8 @@ final class Ui {
     static void setInsets(View view, int horizontal, int vertical) {
         int h = dp(view.getContext(), horizontal);
         int v = dp(view.getContext(), vertical);
+        // Older Android versions can consume window insets before dispatch to child views.
+        view.setPadding(h, v, h, v);
         view.setOnApplyWindowInsetsListener((target, insets) -> {
             target.setPadding(h + insets.getSystemWindowInsetLeft(), v + insets.getSystemWindowInsetTop(),
                     h + insets.getSystemWindowInsetRight(), v + insets.getSystemWindowInsetBottom());
