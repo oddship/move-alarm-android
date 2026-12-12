@@ -75,7 +75,17 @@ public final class ChallengeActivity extends ComponentActivity {
     private final MorningAssistant assistant = new MorningAssistant(this);
     private final java.util.Map<String, Integer> cues = new java.util.LinkedHashMap<>();
     private boolean practiceDone;
-    private String cameraKey(String key) { return key + "." + exercise.name(); }
+    private PoseRound round;
+    private CameraCoach.Figure figure;
+    private final CoachVoice voice = new CoachVoice();
+    private Button sound;
+    private boolean speaking;
+    private long lastFrame = -1, trackedMs, missingMs;
+    private int previousCount;
+    private String instructions() {
+        return round == null ? exercise.instructions : "Copy the pose. Keep shoulders and hands in view.";
+    }
+    private String cameraKey(String key) { return key + "." + (round == null ? exercise.name() : "MIRROR"); }
     private Button lensToggle;
     private Camera camera;
     private long session;
@@ -132,6 +142,11 @@ public final class ChallengeActivity extends ComponentActivity {
         AlarmStore.Plan plan = ringing != null && ringing.token() == session ? ringing.plan() : AlarmStore.Plan.draft();
         exercise = practice ? Exercise.parse(intent.getStringExtra(AlarmStore.EXERCISE)) : plan.exercise();
         goal = practice ? intent.getIntExtra(AlarmStore.GOAL, exercise.defaultGoal) : plan.goal();
+        String sequence = intent.getStringExtra(CameraCoach.ROUND);
+        if (practice && PoseRound.valid(sequence)) {
+            round = new PoseRound(sequence, restored ? state.getInt("progress") : 0);
+            goal = 6;
+        }
         showPose = store.prefs.getBoolean("showPose", true);
         rearCamera = store.prefs.getBoolean(cameraKey("rearCamera"), store.prefs.getBoolean("rearCamera", false));
         wideFrame = store.prefs.getBoolean(cameraKey("wideFrame." + rearCamera), store.prefs.getBoolean("wideFrame", false));
@@ -150,7 +165,7 @@ public final class ChallengeActivity extends ComponentActivity {
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         buildScreen(!practice && valid ? plan : null);
-        updateScore(exercise == Exercise.DANCE ? progress / 1000 : progress);
+        updateScore(round == null && exercise == Exercise.DANCE ? progress / 1000 : progress);
         if (completed || !valid) showStopped(completed ? "Challenge complete" : "Alarm ended");
         else if (restored && state.getBoolean("cameraStarted") && hasCameraPermission()) {
             previewView.post(this::connectCamera);
@@ -173,6 +188,9 @@ public final class ChallengeActivity extends ComponentActivity {
     @Override protected void onPause() {
         handler.removeCallbacks(ringCheck);
         closeEmergencyDialog();
+        voice.stop();
+        lastFrame = -1;
+        if (round != null) round.reset();
         if (counter != null) counter.pauseTracking();
         if (overlay != null) overlay.clear();
         super.onPause();
@@ -185,7 +203,7 @@ public final class ChallengeActivity extends ComponentActivity {
         state.putBoolean("offerRoutine", offerRoutine);
         state.putBoolean("cameraStarted", cameraStarted);
         state.putBoolean("frontExample", showFrontExample);
-        state.putInt("progress", counter.savedProgress());
+        state.putInt("progress", round == null ? counter.savedProgress() : round.count);
         super.onSaveInstanceState(state);
     }
 
@@ -216,7 +234,7 @@ public final class ChallengeActivity extends ComponentActivity {
         top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xeb1a1614, 0xb51a1614, 0x001a1614}));
         boolean named = plan != null && !plan.name().isEmpty();
-        TextView heading = Ui.text(this, named ? plan.name() : exercise.title, 27, Ui.WHITE);
+        TextView heading = Ui.text(this, round != null ? "Mirror match" : named ? plan.name() : exercise.title, 27, Ui.WHITE);
         Ui.heading(heading);
         heading.setGravity(Gravity.CENTER);
         top.addView(heading, -1, -2);
@@ -248,7 +266,11 @@ public final class ChallengeActivity extends ComponentActivity {
         chrome.addView(top, -1, -2);
 
         practiceGuide = Ui.column(this);
-        if (practice) {
+        if (round != null) {
+            figure = new CameraCoach.Figure(this);
+            figure.show(round.target());
+            practiceGuide.addView(figure, new LinearLayout.LayoutParams(-1, 0, 1));
+        } else if (practice) {
             practiceExample = new ImageView(this);
             practiceExample.setScaleType(ImageView.ScaleType.FIT_CENTER);
             practiceExample.setPadding(0, 0, 0, Ui.dp(this, 8));
@@ -273,11 +295,26 @@ public final class ChallengeActivity extends ComponentActivity {
         int pad = Ui.dp(this, 12);
         bottom.setPadding(pad, pad, pad, pad);
         bottom.setBackground(Ui.surface(this, 0xe51a1614, Ui.BORDER, 24));
-        cue = Ui.text(this, exercise.instructions, 26, Ui.WHITE);
+        cue = Ui.text(this, instructions(), 24, Ui.WHITE);
         cue.setGravity(Gravity.CENTER);
         Ui.heading(cue);
         cue.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bottom.addView(cue, -1, -2);
+        if (practice) {
+            sound = Ui.button(this, "Voice coach off", false);
+            sound.setBackground(Ui.ripple(this));
+            sound.setOnClickListener(v -> {
+                speaking = !speaking;
+                sound.setText(speaking ? "Voice coach on" : "Voice coach off");
+                if (!speaking) voice.close();
+                else voice.enable(this, () -> {
+                    speaking = false;
+                    voice.close();
+                    sound.setText("Offline voice unavailable");
+                });
+            });
+            bottom.addView(sound, -1, -2);
+        }
 
         Ui.space(bottom, 10);
         start = Ui.button(this, "Start camera", true);
@@ -465,8 +502,13 @@ public final class ChallengeActivity extends ComponentActivity {
                 }
                 if (cameraStarted) {
                     start.setVisibility(View.GONE);
-                    practiceGuide.setVisibility(View.INVISIBLE);
-                    message(exercise.instructions);
+                    if (round == null) practiceGuide.setVisibility(View.INVISIBLE);
+                    else {
+                        LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(Ui.dp(this, 94), Ui.dp(this, 94));
+                        small.gravity = Gravity.END;
+                        figure.setLayoutParams(small);
+                    }
+                    message(instructions());
                 }
             } catch (Exception failure) {
                 cameraError("Couldn’t open the camera. Check access and try again.");
@@ -513,7 +555,20 @@ public final class ChallengeActivity extends ComponentActivity {
                         : new MovementCounter.Point(landmark.getPosition().x, landmark.getPosition().y,
                                 landmark.getPosition3D().getZ(), landmark.getInFrameLikelihood());
             }
+            if (round != null) {
+                playFrame(joints, time);
+                return;
+            }
             MovementCounter.Result result = counter.accept(new MovementCounter.Frame(joints), time);
+            if (practice) {
+                long delta = lastFrame < 0 ? 0 : Math.min(400, time - lastFrame);
+                trackedMs += delta;
+                lastFrame = time;
+                if (result.cue().contains("in view") || result.cue().contains("camera frame")) missingMs += delta;
+                voice.feedback(result.cue(), result.count(), goal, time, exercise == Exercise.DANCE, false);
+                if (result.count() > previousCount) celebrate();
+                previousCount = result.count();
+            }
             if (practice && result.cue() != null) cues.merge(result.cue(), 1, Integer::sum);
             updateScore(result.count());
             message(result.cue());
@@ -530,6 +585,33 @@ public final class ChallengeActivity extends ComponentActivity {
                 showStopped("Challenge complete");
             }
         });
+    }
+
+    private void celebrate() {
+        score.animate().cancel();
+        score.setScaleX(1.12f);
+        score.setScaleY(1.12f);
+        score.animate().scaleX(1).scaleY(1).setDuration(230).start();
+    }
+
+    private void playFrame(MovementCounter.Point[] joints, long now) {
+        MovementCounter.Point a = joints[0], b = joints[1], l = joints[4], r = joints[5];
+        boolean visible = a.visible() && b.visible() && l.visible() && r.visible();
+        int pose = visible ? PoseRound.detect(a.x(), a.y(), b.x(), b.y(), l.x(), l.y(), r.x(), r.y()) : -1;
+        int before = round.count;
+        String line = round.accept(pose, now);
+        if (!visible) line = "Show both hands and shoulders";
+        if (before != round.count) celebrate();
+        voice.feedback(line, round.count, goal, now, false, true);
+        updateScore(round.count);
+        meter.setMax(600);
+        meter.setProgress(round.count * 100 + round.percent);
+        if (round.count == goal) {
+            showStopped("Six poses matched!");
+            return;
+        }
+        figure.show(round.target());
+        message(round.percent > 0 ? "Hold it…" : line);
     }
 
     private void updateOverlay(Pose pose, OutputTransform source) {
@@ -553,7 +635,7 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     private void updateScore(int count) {
-        String value = count + " / " + goal + " " + exercise.unit;
+        String value = count + " / " + goal + " " + (round == null ? exercise.unit : "poses");
         if (!value.contentEquals(score.getText())) score.setText(value);
         meter.setProgress(count);
     }
@@ -590,12 +672,26 @@ public final class ChallengeActivity extends ComponentActivity {
         previewView.setVisibility(android.view.View.INVISIBLE);
         practiceGuide.setVisibility(View.INVISIBLE);
         poseToggle.setVisibility(View.GONE);
+        if (sound != null) sound.setVisibility(View.GONE);
+        if (round != null) {
+            message("Six poses matched!");
+            start.setEnabled(true);
+            start.setText("Play again");
+            start.setVisibility(View.VISIBLE);
+            start.setOnClickListener(v -> {
+                finish();
+                CameraCoach.play(this, PoseRound.shuffle());
+            });
+        }
         if (practiceDone && !cues.isEmpty()) {
+            String summary = goal + " " + exercise.unit + " in " + Math.round(trackedMs / 1000f)
+                    + "s · " + Math.round(100f * (trackedMs - missingMs) / Math.max(1, trackedMs)) + "% in frame";
+            message(summary);
             assistant.probe(() -> {
                 start.setEnabled(true);
                 start.setVisibility(View.VISIBLE);
                 start.setText("Get a practice tip");
-                start.setOnClickListener(v -> assistant.coach(exercise, cues.toString()));
+                start.setOnClickListener(v -> assistant.coach(exercise, summary + " · " + cues));
             });
         }
         if (offerRoutine && store.active() == null) {
@@ -612,6 +708,7 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     private void closeCamera() {
+        if (round != null) round.reset();
         cameraStarted = false;
         cameraRequest++;
         cameraControls.setVisibility(View.GONE);
@@ -632,6 +729,7 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        voice.close();
         assistant.close();
         handler.removeCallbacks(ringCheck);
         closeCamera();

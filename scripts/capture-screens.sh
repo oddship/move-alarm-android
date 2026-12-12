@@ -21,6 +21,11 @@ public final class CaptureActivity extends Activity {
         super.onCreate(state);
         String screen = getIntent().getStringExtra("screen");
         Class<?> activity = RoutineActivity.class;
+        if ("mirror".equals(screen)) {
+            CameraCoach.play(this, "103420");
+            finish();
+            return;
+        }
         if ("assistant".equals(screen)) {
             android.widget.LinearLayout page = Ui.column(this);
             page.setPadding(48, 100, 48, 48);
@@ -64,7 +69,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
 adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
 mkdir -p captures
-for screen in history routine home assistant; do
+for screen in history routine home assistant mirror; do
   adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
   sleep 3
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true

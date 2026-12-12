@@ -42,6 +42,19 @@ public class TimingTest {
         int[] plan = AssistantInput.order("6 3 1 7 4");
         assert plan.length == 7 && plan[0] == 0 && plan[6] == 6;
         for (int move : plan) assert move >= 0 && move < MorningRoutine.MOVES.length;
+        for (int i = 0; i < 100; i++) assert PoseRound.valid(PoseRound.shuffle());
+        assert !PoseRound.valid("001234") && !PoseRound.valid("123450");
+        assert PoseRound.detect(100,100,200,100,90,0,210,0) == 0;
+        assert PoseRound.detect(200,100,100,100,280,100,20,100) == 1;
+        assert PoseRound.detect(200,100,100,100,210,20,90,200) == 3;
+        PoseRound game = new PoseRound("012340", 0);
+        game.accept(0, 0); game.accept(0, 700); game.accept(-1, 850);
+        assert game.count == 0;
+        for (int i = 0; i < 6; i++) {
+            int pose = game.target();
+            for (int n = 0; n <= 600; n += 100) game.accept(pose, 1000L * (i + 1) + n);
+            assert game.count == i + 1;
+        }
         System.out.println("Timing checks passed");
     }
 }

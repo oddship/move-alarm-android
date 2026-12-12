@@ -34,6 +34,8 @@ final class MorningAssistant {
         android.widget.ScrollView scroll = new android.widget.ScrollView(screen);
         scroll.addView(page);
         AlertDialog dialog = new AlertDialog.Builder(screen).setView(scroll).create();
+        page.addView(MorningViews.link(screen, "Mix a mirror round", "Design a camera game in six poses.",
+                () -> { dialog.dismiss(); mirror(); }));
         page.addView(MorningViews.link(screen, "Describe an alarm", "Review the time and days before saving.",
                 () -> { dialog.dismiss(); alarm(review); }));
         page.addView(MorningViews.link(screen, "Personalise a routine", "Choose movements for your morning.",
@@ -82,6 +84,24 @@ final class MorningAssistant {
 
     private void show(String title, String text) {
         new AlertDialog.Builder(screen).setTitle(title).setMessage(text).setPositiveButton("Done", null).show();
+    }
+
+    private void mirror() {
+        input("Mix a mirror round", "Describe a pattern. You’ll see all six moves before opening the camera.",
+                "Alternate left and right, then finish with wings", text ->
+                ask("Compose a six-pose game. Output exactly six digits without separators. "
+                        + "0 hands up, 1 wings out, 2 hands down, 3 left hand up, 4 right hand up. "
+                        + "Never repeat a digit consecutively. Example: 343401. Preference: " + text, output -> {
+                    String sequence = output.replace(" ", "");
+                    boolean valid = PoseRound.valid(sequence);
+                    String ids = valid ? sequence : PoseRound.shuffle();
+                    StringJoiner moves = new StringJoiner("\n");
+                    for (int i = 0; i < ids.length(); i++)
+                        moves.add((i + 1) + ". " + PoseRound.NAMES[ids.charAt(i) - '0']);
+                    new AlertDialog.Builder(screen).setTitle(valid ? "Your mirror round" : "Try a shuffled round instead")
+                            .setMessage(moves.toString()).setNegativeButton("Cancel", null)
+                            .setPositiveButton("Preview", (d, i) -> CameraCoach.play(screen, ids)).show();
+                }));
     }
 
     private void alarm(Consumer<AlarmStore.Plan> review) {
@@ -136,7 +156,7 @@ final class MorningAssistant {
     }
 
     void coach(Exercise exercise, String signals) {
-        ask("Give one short camera placement tip for next practice. Use the detector feedback below. "
+        ask("Give a friendly two-sentence practice recap. Mention one measured success then one specific camera tip based on the most frequent missing joint cue. Counts are frames, not mistakes. "
                 + "No medical or form assessment. If there is no framing issue, reinforce the setup. "
                 + exercise.title + ". " + exercise.instructions + " Detector cues: " + signals,
                 output -> show("Practice tip · AI", output));

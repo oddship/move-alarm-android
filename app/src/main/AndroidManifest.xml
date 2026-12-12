@@ -16,6 +16,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
     <application android:theme="@style/AppTheme" android:label="Move Alarm"
         android:icon="@drawable/ic_alarm" android:allowBackup="false"
         android:usesCleartextTraffic="false">

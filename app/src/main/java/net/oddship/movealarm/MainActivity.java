@@ -431,6 +431,9 @@ public final class MainActivity extends ComponentActivity {
             week.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));
             historyBlock.addView(week);
             movement.addView(historyBlock);
+            divider(movement);
+            movement.addView(MorningViews.link(this, "Camera coach", "Mirror match and guided practice",
+                    () -> CameraCoach.open(this)));
             layout.addView(movement);
             assistantButton = MorningViews.link(this, "On-device assistant", "Alarms, routines and briefings",
                     () -> assistant.menu(plan -> {
