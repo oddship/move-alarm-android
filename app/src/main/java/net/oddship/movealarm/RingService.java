@@ -121,8 +121,7 @@ public final class RingService extends Service {
 
     private void startAudio(String audioUri, long token) {
         releasePlayer();
-        if (audioUri.isEmpty()) startBuiltIn();
-        if (audioUri.isEmpty()) return;
+        if (audioUri.isEmpty()) { startBuiltIn(); return; }
         // Give the selected tone a chance to start before using the built-in fallback.
         handler.postDelayed(() -> {
             if (session == token && player == null) startBuiltIn();

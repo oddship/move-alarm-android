@@ -172,6 +172,16 @@ final class AlarmStore {
                 android.util.Log.w("MoveAlarm", "Cannot migrate schedules", invalid);
                 return;
             }
+            // An update stops the old service. Surface interrupted alarms without
+            // replaying stale audio, and never migrate the disposable test slot.
+            try {
+                JSONArray queue = new JSONArray(prefs.getString(QUEUE, "[]"));
+                for (int i = 0; i < queue.length(); i++) {
+                    try { missed(Ringing.read(queue.getJSONObject(i)).plan()); }
+                    catch (JSONException invalid) { android.util.Log.w("MoveAlarm", "Invalid queued alarm", invalid); }
+                }
+            } catch (JSONException invalid) { android.util.Log.w("MoveAlarm", "Unreadable queue", invalid); }
+            migrated.removeIf(plan -> TEST.equals(plan.id()));
             writePlans(migrated);
             prefs.edit().remove(ALARMS).remove(QUEUE).apply();
             return;
@@ -288,9 +298,10 @@ final class AlarmStore {
                 if (canSchedule()) {
                     if (skipping(plan)) {
                         long first = plan.nextTime();
-                        replace(plan.withTime(plan.nextTime(java.time.Instant.ofEpochMilli(first)
-                                .atZone(java.time.ZoneId.systemDefault()))));
-                        schedule.edit().putLong("skip." + plan.id(), first).commit();
+                        if (replace(plan.withTime(plan.nextTime(java.time.Instant.ofEpochMilli(first)
+                                .atZone(java.time.ZoneId.systemDefault()))))) {
+                            schedule.edit().putLong("skip." + plan.id(), first).commit();
+                        }
                     } else save(plan, true);
                 }
             } else {

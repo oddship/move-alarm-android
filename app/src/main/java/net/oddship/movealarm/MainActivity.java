@@ -110,7 +110,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onResume() {
         super.onResume();
         if (draft == null) render();
-        if (store.active() == null) assistant.probe(() -> {
+        if (!available && store.active() == null) assistant.probe(() -> {
             available = true;
             if (assistantButton != null) assistantButton.setVisibility(View.VISIBLE);
         });
@@ -158,6 +158,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void render() {
+        timer.removeCallbacksAndMessages(null);
         String screen = draft == null ? "alarms" : draft.id() + ":" + setupStep;
         if ("alarms".equals(currentScreen) && currentScroll != null) alarmsScroll = currentScroll.getScrollY();
         int previousScroll = draft == null ? alarmsScroll
@@ -313,7 +314,6 @@ public final class MainActivity extends ComponentActivity {
     private void showAlarms() {
         List<AlarmStore.Plan> alarms = store.plans();
         AlarmStore.Ringing ringing = store.active();
-        timer.removeCallbacksAndMessages(null);
         upcoming = null;
         AlarmStore.Plan check = null;
         for (AlarmStore.Plan plan : alarms) {

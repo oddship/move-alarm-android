@@ -36,6 +36,7 @@ Complete a real alarm challenge and tap **Start 7-minute routine**, or open the 
 ## Manage and update
 
 - **Skip next** moves a repeating alarm forward one occurrence. **Undo skip** restores it before the skipped time passes.
+- If an update interrupts ringing or queued alarms from v1.1.9, they appear as missed alarms.
 - The home screen shows the next alarm and any missed times, including alarms that rang for ten minutes without dismissal. Tap a missed time to clear it.
 - Tap an alarm to edit it. Use its switch to turn it on or off. Alarms set for the same time ring in order.
 - Open the alarm list’s **⋮** menu and tap **Check for updates**, then **Download update** when a new version is available. Follow Android’s installation prompt. The download notification shows progress and lets you open the installer.

@@ -34,6 +34,10 @@ public final class RoutineActivity extends ComponentActivity {
     private PoseDetector detector;
     private ImageAnalysis analysis;
     private Preview preview;
+    private Camera activeCamera;
+    private static final int[] JOINTS = {LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP,
+            LEFT_ANKLE, RIGHT_ANKLE, LEFT_KNEE, RIGHT_KNEE, LEFT_WRIST, RIGHT_WRIST};
+    private final float[] x = new float[JOINTS.length], y = new float[JOINTS.length];
     private boolean running, timed, skipped, finished, rear;
     private long elapsed, tick, seen, lastFrame;
     private int generation;
@@ -179,6 +183,7 @@ public final class RoutineActivity extends ComponentActivity {
                 Camera camera = provider.bindToLifecycle(this,
                         rear ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA,
                         preview, analysis);
+                activeCamera = camera;
                 camera.getCameraInfo().getCameraState().observe(this, state -> {
                     if (generation == token && state.getError() != null) unavailable();
                 });
@@ -216,12 +221,9 @@ public final class RoutineActivity extends ComponentActivity {
     private void track(Pose pose, int index) {
         int move = order[index];
         boolean arms = move == 1 || move == 3 || move == 4 || move == 8;
-        int[] ids = {LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP,
-                LEFT_ANKLE, RIGHT_ANKLE, LEFT_KNEE, RIGHT_KNEE, LEFT_WRIST, RIGHT_WRIST};
-        float[] x = new float[10], y = new float[10];
-        for (int i = 0; i < ids.length; i++) {
+        for (int i = 0; i < JOINTS.length; i++) {
             if ((i >= 8 && !arms) || (i >= 4 && i < 8 && arms && move != 4)) continue;
-            PoseLandmark point = pose.getPoseLandmark(ids[i]);
+            PoseLandmark point = pose.getPoseLandmark(JOINTS[i]);
             if (point == null || point.getInFrameLikelihood() < .65f) {
                 seen = 0;
                 tracker.reset();
@@ -244,6 +246,10 @@ public final class RoutineActivity extends ComponentActivity {
         generation++;
         tracker.reset();
         seen = 0;
+        if (activeCamera != null) {
+            activeCamera.getCameraInfo().getCameraState().removeObservers(this);
+            activeCamera = null;
+        }
         if (analysis != null) analysis.clearAnalyzer();
         if (provider != null && preview != null && analysis != null) provider.unbind(preview, analysis);
         if (detector != null) detector.close();
@@ -292,7 +298,7 @@ public final class RoutineActivity extends ComponentActivity {
         }
         tick = now;
         if (phase == null) {
-            boolean credit = !skipped && !timed && java.util.Arrays.stream(counts).allMatch(n -> n > 0);
+            boolean credit = MorningRoutine.earnsCredit(elapsed, timed, skipped, counts);
             if (!finished && credit) new Habits(this).complete("routine");
             if (!finished) voice.prompt("Routine finished");
             finished = true;
@@ -323,7 +329,7 @@ public final class RoutineActivity extends ComponentActivity {
         boolean example = !running || timed || rest;
         guide.setVisibility(example ? View.VISIBLE : View.GONE);
         view.setVisibility(example ? View.GONE : View.VISIBLE);
-        if (example) guide.routine(order[rest && i < 6 ? i+1 : i]);
+        if (example) guide.routine(order[rest && i + 1 < order.length ? i+1 : i]);
         score.setVisibility(!running && elapsed == 0 ? View.GONE : View.VISIBLE);
         stage.setText((timed ? "Timer only" : "Camera routine") + " · " + (i+1) + " of 7");
         title.setText(rest ? "Rest" : move.title());
@@ -332,14 +338,17 @@ public final class RoutineActivity extends ComponentActivity {
                 : rest ? "Rest interval" : timed ? "Untracked" : !visible ? "Step into view"
                 : moving ? "Tracking" : "Move to start the clock");
         cue.setText(rest ? "Take a breath." : move.cue());
-        String upcoming = i < 6 ? "Up next · " + MorningRoutine.MOVES[order[i+1]].title() : "Last round";
+        String upcoming = i + 1 < order.length ? "Up next · " + MorningRoutine.MOVES[order[i+1]].title() : "Last round";
         next.setText(upcoming);
         start.setText(running ? "Pause" : timed || elapsed > 0 ? "Resume" : "Start camera");
         timer.setVisibility(!running && !timed ? View.VISIBLE : View.GONE);
         skip.setVisibility(running ? View.VISIBLE : View.GONE);
         if (!running) lens.setVisibility(View.GONE);
         if (running) {
-            voice.prompt(rest ? "Rest. " + upcoming : move.title() + ". " + move.cue());
+            String prompt = rest ? "Rest. " + upcoming : move.title() + ". " + move.cue();
+            if (!rest && !timed && !moving && phase.remaining() < 45)
+                prompt = visible ? "Keep going. " + move.cue() : "Step back into view.";
+            voice.prompt(prompt);
             handler.postDelayed(this::draw, 150);
         }
     }

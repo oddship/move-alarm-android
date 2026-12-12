@@ -10,6 +10,14 @@ import android.widget.LinearLayout;
 
 // No camera, credential-protected files or model initialization before first unlock.
 public final class BootAlarmActivity extends Activity {
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (getIntent().getLongExtra(AlarmStore.SESSION, 0) != intent.getLongExtra(AlarmStore.SESSION, 0)) {
+            setIntent(intent);
+            recreate();
+        }
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED

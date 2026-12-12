@@ -35,8 +35,22 @@ public class TimingTest {
             assert !tracker.update(id, 5000, .4f, 2, .5f, 2, 2);
             assert !tracker.update(id, 5100, .4f, 2, .5f, 2, 2);
         }
+        int[] reps = {4, 3, 5, 6, 1, 2, 7};
+        assert MorningRoutine.earnsCredit(420000, false, false, reps);
+        assert !MorningRoutine.earnsCredit(419999, false, false, reps);
+        assert !MorningRoutine.earnsCredit(420000, true, false, reps);
+        assert !MorningRoutine.earnsCredit(420000, false, true, reps);
+        reps[2] = 0;
+        assert !MorningRoutine.earnsCredit(420000, false, false, reps);
         assert MorningRoutine.at(420000) == null;
         assert MorningRoutine.at(421000) == null;
+        assert !MorningRoutine.at(60000).resting();
+        MorningRoutine.Tracker jack = new MorningRoutine.Tracker();
+        jack.update(4, 0, 0, .4f, 0, 0, 0);
+        for (int t = 100; t <= 900; t += 100) {
+            assert !jack.update(4, t, 0, 1.5f, 0, .1f, .1f);
+            assert !jack.update(4, t, 0, .4f, 0, 1.3f, 1.3f);
+        }
         java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 12);
         assert HabitDays.first(today).getDayOfWeek().getValue() == 1;
         assert HabitDays.stats(today, day -> false).days() == 0;

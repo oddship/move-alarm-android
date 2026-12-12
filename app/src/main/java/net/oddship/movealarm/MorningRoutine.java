@@ -55,6 +55,11 @@ final class MorningRoutine {
         boolean active(long now) { return last >= 0 && now - last < 4500; }
     }
 
+    static boolean earnsCredit(long elapsed, boolean timed, boolean skipped, int[] counts) {
+        return elapsed >= TOTAL && !timed && !skipped && counts.length == DEFAULT.length
+                && java.util.Arrays.stream(counts).allMatch(count -> count > 0);
+    }
+
     record Phase(int index, boolean resting, long remaining, long end) {}
     static Phase at(long elapsed) {
         if (elapsed >= TOTAL) return null;

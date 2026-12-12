@@ -35,7 +35,10 @@ final class Nano {
             if (client == null) { done.accept(null); return; }
             request(client.generateContent(prompt), response -> {
                 if (response == null || response.getCandidates().isEmpty()) done.accept(null);
-                else done.accept(response.getCandidates().get(0).getText().trim());
+                else {
+                    String text = response.getCandidates().get(0).getText();
+                    done.accept(text == null ? null : text.trim());
+                }
             });
         } catch (RuntimeException | LinkageError unavailable) { done.accept(null); }
     }

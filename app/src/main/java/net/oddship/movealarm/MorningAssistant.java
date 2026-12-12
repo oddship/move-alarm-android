@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.text.InputFilter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Button;
+import android.widget.TextView;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 
@@ -24,8 +27,8 @@ final class MorningAssistant {
     }
 
     void menu(Consumer<AlarmStore.Plan> review) {
-        android.widget.LinearLayout page = MorningViews.panel(screen, 16);
-        android.widget.TextView title = Ui.text(screen, "On-device assistant", 24, Ui.WHITE);
+        LinearLayout page = MorningViews.panel(screen, 16);
+        TextView title = Ui.text(screen, "On-device assistant", 24, Ui.WHITE);
         Ui.heading(title);
         int inset = Ui.dp(screen, 14);
         title.setPadding(inset, inset, inset, 0);
@@ -40,7 +43,7 @@ final class MorningAssistant {
                 () -> { dialog.dismiss(); routine(); }));
         page.addView(MorningViews.link(screen, "Morning briefing", "Summarise your notes on this phone.",
                 () -> { dialog.dismiss(); briefing(); }));
-        android.widget.Button close = Ui.button(screen, "Close", false);
+        Button close = Ui.button(screen, "Close", false);
         close.setOnClickListener(v -> dialog.dismiss());
         page.addView(close);
         dialog.show();
@@ -54,9 +57,9 @@ final class MorningAssistant {
     }
 
     private void edit(String title, String message, String example, String draft, Consumer<String> submit) {
-        android.widget.LinearLayout page = MorningViews.panel(screen, 22);
+        LinearLayout page = MorningViews.panel(screen, 22);
         AlertDialog dialog = MorningViews.sheet(screen, page);
-        android.widget.TextView heading = Ui.text(screen, title, 23, Ui.WHITE);
+        TextView heading = Ui.text(screen, title, 23, Ui.WHITE);
         Ui.heading(heading);
         page.addView(heading);
         Ui.space(page, 8);
@@ -85,7 +88,7 @@ final class MorningAssistant {
             field.setSelection(field.length());
             field.requestFocus();
         }));
-        android.widget.Button go = Ui.button(screen, "Generate on device", true);
+        Button go = Ui.button(screen, "Generate on device", true);
         go.setOnClickListener(v -> {
             String text = field.getText().toString().trim();
             if (text.isEmpty()) { field.setError("Enter a request or tap Use example"); return; }
@@ -94,7 +97,7 @@ final class MorningAssistant {
             submit.accept(text);
         });
         page.addView(go, -1, -2);
-        android.widget.Button cancel = Ui.button(screen, "Cancel", false);
+        Button cancel = Ui.button(screen, "Cancel", false);
         cancel.setOnClickListener(v -> dialog.dismiss());
         page.addView(cancel, -1, -2);
         dialog.show();
@@ -108,11 +111,23 @@ final class MorningAssistant {
     }
 
     private void ask(String prompt, Consumer<String> answer) {
-        progress = new AlertDialog.Builder(screen).setMessage("Working on this phone…")
-                .setNegativeButton("Cancel", (d, i) -> { nano.cancel(); revise(); })
-                .setOnCancelListener(d -> { nano.cancel(); revise(); }).show();
+        LinearLayout page = MorningViews.panel(screen, 22);
+        page.addView(Ui.text(screen, "Working on this phone…", 19, Ui.WHITE));
+        progress = MorningViews.sheet(screen, page);
+        AlertDialog pending = progress;
+        pending.setOnCancelListener(d -> {
+            if (progress != pending) return;
+            progress = null;
+            nano.cancel();
+            revise();
+        });
+        Ui.space(page, 14);
+        Button cancel = Ui.button(screen, "Cancel", false);
+        cancel.setOnClickListener(v -> pending.cancel());
+        page.addView(cancel, -1, -2);
+        pending.show();
         nano.ask(prompt, result -> {
-            if (progress == null || screen.isFinishing() || screen.isDestroyed()) return;
+            if (progress != pending || screen.isFinishing() || screen.isDestroyed()) return;
             progress.dismiss();
             progress = null;
             if (result == null || result.isEmpty()) {
@@ -124,9 +139,40 @@ final class MorningAssistant {
     }
 
     private void show(String title, String text) {
-        AlertDialog.Builder result = new AlertDialog.Builder(screen).setTitle(title).setMessage(text);
-        if (retry != null) result.setNeutralButton("Edit request", (d, i) -> revise());
-        result.setPositiveButton("Done", null).show();
+        result(title, text, "Done", null);
+    }
+
+    private void result(String title, String text, String primary, Runnable action) {
+        LinearLayout page = MorningViews.panel(screen, 22);
+        AlertDialog dialog = MorningViews.sheet(screen, page);
+        TextView heading = Ui.text(screen, title, 23, Ui.WHITE);
+        Ui.heading(heading);
+        page.addView(heading);
+        Ui.space(page, 14);
+        TextView body = Ui.text(screen, text, 17, Ui.MUTED);
+        body.setLineSpacing(Ui.dp(screen, 4), 1);
+        body.setTextIsSelectable(true);
+        page.addView(body);
+        Ui.space(page, 18);
+        Button accept = Ui.button(screen, primary, true);
+        accept.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (action != null) action.run();
+        });
+        page.addView(accept, -1, -2);
+        if (retry != null) {
+            Ui.space(page, 8);
+            Button edit = Ui.button(screen, "Edit request", false);
+            edit.setOnClickListener(v -> { dialog.dismiss(); revise(); });
+            page.addView(edit, -1, -2);
+        }
+        if (action != null) {
+            Button close = Ui.button(screen, "Close", false);
+            close.setBackground(Ui.ripple(screen));
+            close.setOnClickListener(v -> dialog.dismiss());
+            page.addView(close, -1, -2);
+        }
+        dialog.show();
     }
 
     private void mirror() {
@@ -141,10 +187,8 @@ final class MorningAssistant {
                     StringJoiner moves = new StringJoiner("\n");
                     for (int i = 0; i < ids.length(); i++)
                         moves.add((i + 1) + ". " + PoseRound.NAMES[ids.charAt(i) - '0']);
-                    new AlertDialog.Builder(screen).setTitle(valid ? "Your mirror round" : "Try a shuffled round instead")
-                            .setMessage(moves.toString()).setNegativeButton("Cancel", null)
-                            .setNeutralButton("Edit", (d, i) -> revise())
-                            .setPositiveButton("Preview", (d, i) -> CameraCoach.play(screen, ids)).show();
+                    result(valid ? "Your mirror round" : "Try a shuffled round instead",
+                            moves.toString(), "Preview", () -> CameraCoach.play(screen, ids));
                 }));
     }
 
@@ -193,12 +237,9 @@ final class MorningAssistant {
                     StringJoiner list = new StringJoiner("\n");
                     for (int i = 0; i < order.length; i++)
                         list.add((i + 1) + ". " + MorningRoutine.MOVES[order[i]].title());
-                    new AlertDialog.Builder(screen).setTitle("Your seven minutes")
-                            .setMessage(list + "\n\n45 seconds moving · 15 seconds rest")
-                            .setNegativeButton("Cancel", null)
-                            .setNeutralButton("Edit", (d, i) -> revise())
-                            .setPositiveButton("Start", (d, i) -> screen.startActivity(
-                                    new Intent(screen, RoutineActivity.class).putExtra("routine", sequence))).show();
+                    result("Your seven minutes", list + "\n\n45 seconds moving · 15 seconds rest",
+                            "Start", () -> screen.startActivity(new Intent(screen, RoutineActivity.class)
+                                    .putExtra("routine", sequence)));
                 }));
     }
 
@@ -207,11 +248,9 @@ final class MorningAssistant {
                 "9 am stand-up, send drawings by lunch, groceries", text ->
                 ask("Turn the following notes into a concise morning briefing in time order. "
                         + "Use only facts in the notes. Preserve dates and times. Do not invent tasks. Notes: " + text,
-                        output -> new AlertDialog.Builder(screen).setTitle("Morning briefing · AI")
-                                .setMessage(output).setNegativeButton("Done", null)
-                                .setNeutralButton("Edit", (d, i) -> revise())
-                                .setPositiveButton("Copy", (d, i) -> screen.getSystemService(android.content.ClipboardManager.class)
-                                        .setPrimaryClip(android.content.ClipData.newPlainText("Morning briefing", output))).show()));
+                        output -> result("Morning briefing · AI", output, "Copy", () ->
+                                screen.getSystemService(android.content.ClipboardManager.class)
+                                        .setPrimaryClip(android.content.ClipData.newPlainText("Morning briefing", output)))));
     }
 
     void coach(Exercise exercise, String signals) {
