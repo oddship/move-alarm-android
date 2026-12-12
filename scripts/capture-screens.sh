@@ -21,6 +21,12 @@ public final class CaptureActivity extends Activity {
         super.onCreate(state);
         String screen = getIntent().getStringExtra("screen");
         Class<?> activity = RoutineActivity.class;
+        if ("practice".equals(screen)) {
+            startActivity(new Intent(this, ChallengeActivity.class).putExtra(AlarmStore.PRACTICE, true)
+                    .putExtra(AlarmStore.EXERCISE, Exercise.PUSH_UP.name()));
+            finish();
+            return;
+        }
         if ("mirror".equals(screen)) {
             CameraCoach.play(this, "103420");
             finish();
@@ -75,7 +81,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
 adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
 mkdir -p captures
-for screen in history routine home assistant mirror coach input; do
+for size in regular compact; do
+  prefix=""
+  if [[ "$size" == compact ]]; then
+    prefix=compact-
+    adb shell wm size 960x1800
+    adb shell wm density 480
+    adb shell settings put system font_scale 1.35
+    sleep 2
+  fi
+for screen in history routine home assistant mirror coach input practice; do
   adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
   sleep 3
   if [[ "$screen" == input ]]; then
@@ -85,5 +100,9 @@ for screen in history routine home assistant mirror coach input; do
   fi
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
   adb exec-out screencap -p >"captures/$screen.png"
-  convert "captures/$screen.png" -resize 640x -quality 88 "captures/$screen.webp"
+  convert "captures/$screen.png" -resize 640x -quality 88 "captures/$prefix$screen.webp"
 done
+done
+adb shell wm size reset
+adb shell wm density reset
+adb shell settings put system font_scale 1.0

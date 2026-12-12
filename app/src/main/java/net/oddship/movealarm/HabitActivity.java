@@ -27,7 +27,7 @@ public final class HabitActivity extends Activity {
         super.onCreate(state);
         habits = new Habits(this);
         selected = state == null ? LocalDate.now() : LocalDate.ofEpochDay(state.getLong("day"));
-        cell = Ui.dp(this, 26);
+        cell = Ui.dp(this, 30 * getResources().getConfiguration().fontScale);
     }
 
     @Override protected void onResume() {
@@ -56,6 +56,7 @@ public final class HabitActivity extends Activity {
         HabitDays.Stats stats = HabitDays.stats(today, day -> habits.total(day) > 0);
         Ui.space(page, 22);
         LinearLayout metrics = new LinearLayout(this);
+        if (Ui.compact(this)) metrics.setOrientation(LinearLayout.VERTICAL);
         int[] numbers = {stats.current(), stats.best(), stats.days()};
         String[] names = {"Day streak", "Best streak", "Active days"};
         for (int i = 0; i < numbers.length; i++) {
@@ -65,7 +66,12 @@ public final class HabitActivity extends Activity {
             group.addView(value);
             Ui.space(group, 4);
             group.addView(Ui.text(this, names[i], 14, Ui.MUTED));
-            metrics.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+            if (Ui.compact(this)) {
+                group.setOrientation(LinearLayout.HORIZONTAL);
+                group.setGravity(Gravity.CENTER_VERTICAL);
+                group.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 12), 1));
+                metrics.addView(group, -1, -2);
+            } else metrics.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
         }
         page.addView(metrics);
         Ui.space(page, 26);
@@ -120,9 +126,9 @@ public final class HabitActivity extends Activity {
         for (int color : COLORS) {
             View sample = new View(this);
             sample.setBackground(Ui.surface(this, color, Ui.BG, 4));
-            legend.addView(sample, cell / 2, cell / 2);
+            legend.addView(sample, Ui.dp(this, 12), Ui.dp(this, 12));
         }
-        legend.addView(Ui.text(this, "  More · 4+ completions", 14, Ui.MUTED));
+        legend.addView(Ui.text(this, "  4+", 14, Ui.MUTED));
         calendar.addView(legend);
         Ui.space(page, 24);
         detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);

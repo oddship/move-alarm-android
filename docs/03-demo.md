@@ -30,7 +30,7 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
     <figcaption><strong>Before bed</strong><br>Check the countdown and last seven days. Use Skip next for a day off.</figcaption>
   </figure>
   <figure>
-    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="Morning routine setup with camera and timer options" loading="lazy"></a>
+    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="Illustrated marching example with camera and timer options" loading="lazy"></a>
     <figcaption><strong>After the challenge</strong><br>Start an optional seven-minute routine. Track reps with the camera or use a timer without habit credit.</figcaption>
   </figure>
   <figure>
@@ -54,7 +54,7 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
     <p>Play a shuffled sequence or ask the on-device assistant to mix one. Turn on voice cues to play from across the room.</p>
     <p><a href="../camera/#mirror-match">How to play</a></p>
   </div>
-  <a class="move-hero-screen" href="../_static/screenshots/mirror.webp"><img class="move-screen" src="../_static/screenshots/mirror.webp" alt="Mirror match before the camera starts, with a wings-out target and optional voice coach" loading="lazy"></a>
+  <a class="move-hero-screen" href="../_static/screenshots/mirror.webp"><img class="move-screen" src="../_static/screenshots/mirror.webp" alt="Mirror match before the camera starts, with an illustrated wings-out target and optional voice coach" loading="lazy"></a>
 </div>
 
 ## Try the pose overlay

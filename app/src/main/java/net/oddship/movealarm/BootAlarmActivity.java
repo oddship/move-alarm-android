@@ -49,6 +49,6 @@ public final class BootAlarmActivity extends Activity {
             finish();
         }));
         page.addView(stop);
-        setContentView(page);
+        setContentView(Ui.viewport(this, page, 24, 16));
     }
 }

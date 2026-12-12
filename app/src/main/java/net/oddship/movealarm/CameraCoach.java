@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 
 final class CameraCoach {
     static final String ROUND = "poseRound";
@@ -44,34 +43,60 @@ final class CameraCoach {
                 .putExtra(ROUND, sequence).putExtra(AlarmStore.GOAL, 6));
     }
 
+    // Each tile is one target. The left/right variants mirror the same raised arm.
     static final class Figure extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private int pose;
-        Figure(Activity context) { super(context); }
-        void show(int next) {
-            if (pose != next) { pose = next; invalidate(); }
-            setContentDescription(PoseRound.NAMES[next]);
+        private static final int[] ROUTINE_TILES = {4, 0, 5, 3, 6, 4, 8, 5, 7};
+        private final android.graphics.Bitmap poses;
+        private final android.graphics.Rect source = new android.graphics.Rect();
+        private final android.graphics.RectF bounds = new android.graphics.RectF();
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private int tile = -1;
+        private boolean flip, pair;
+
+        Figure(Activity context) {
+            super(context);
+            poses = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.coach_poses);
         }
-        @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);
-            c.save();
-            c.translate(getWidth()/2f, getHeight()/2f);
-            float scale = Math.min(getWidth(), getHeight()) / 200f;
-            c.scale(scale, scale);
-            paint.setColor(0xcc28211d);
-            c.drawCircle(0,0,97,paint);
-            paint.setColor(MorningViews.GOLD);
-            c.drawCircle(0,-46,14,paint);
-            paint.setStrokeWidth(11);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(0,-19,0,25,paint);
-            for (int side : new int[]{-1,1}) {
-                c.drawLine(0,25,side*23,68,paint);
-                boolean up = pose == 0 || pose == (side < 0 ? 3 : 4);
-                c.drawLine(0,-19,side*22,-19,paint);
-                c.drawLine(side*22,-19,side*(pose == 1 ? 72 : 42),up ? -67 : pose == 1 ? -19 : 24,paint);
-            }
-            c.restore();
+
+        void show(int next) {
+            set(next == 4 ? 3 : next, next == 4, false, PoseRound.NAMES[next]);
+        }
+
+        void routine(int move) {
+            set(ROUTINE_TILES[move], false, true, MorningRoutine.MOVES[move].cue());
+        }
+
+        private void set(int id, boolean mirror, boolean both, String description) {
+            if (tile == id && flip == mirror && pair == both && android.text.TextUtils.equals(description, getContentDescription())) return;
+            tile = id;
+            flip = mirror;
+            pair = both;
+            setContentDescription(description);
+            invalidate();
+        }
+
+        private void drawTile(Canvas canvas, int id, float cx, float cy, float size) {
+            int w = poses.getWidth() / 3, h = poses.getHeight() / 3;
+            int left = id % 3 * w, top = id / 3 * h;
+            source.set(left, top, left + w, top + h);
+            bounds.set(cx-size/2, cy-size/2, cx+size/2, cy+size/2);
+            canvas.drawBitmap(poses, source, bounds, paint);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (tile < 0) return;
+            float cx = getWidth()/2f, cy = getHeight()/2f;
+            float width = Math.min(getWidth(), getHeight() * (pair ? 2.1f : 1.5f));
+            float height = Math.min(getHeight(), width / (pair ? 1.55f : 1f));
+            float radius = Math.min(Ui.dp(getContext(), 22), height / 7);
+            paint.setColor(poses.getPixel(1, 1));
+            canvas.drawRoundRect(cx-width/2, cy-height/2, cx+width/2, cy+height/2, radius, radius, paint);
+            float size = Math.min(height * .91f, width * (pair ? .47f : .91f));
+            canvas.save();
+            if (flip) canvas.scale(-1, 1, cx, cy);
+            if (pair) drawTile(canvas, 2, cx-width*.234f, cy, size);
+            drawTile(canvas, tile, pair ? cx+width*.234f : cx, cy, size);
+            canvas.restore();
         }
     }
 }

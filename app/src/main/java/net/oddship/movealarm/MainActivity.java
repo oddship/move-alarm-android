@@ -211,7 +211,7 @@ public final class MainActivity extends ComponentActivity {
         sheet.setBackground(surface);
         sheet.setClickable(true);
         FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM);
-        bounds.topMargin = Ui.dp(this, getResources().getConfiguration().screenHeightDp < 630 ? 18 : 110);
+        bounds.topMargin = Ui.dp(this, Ui.compact(this) || getResources().getConfiguration().screenHeightDp < 700 ? 12 : 72);
         frame.addView(sheet, bounds);
         Ui.setInsets(sheet, 16, 8);
 
@@ -357,7 +357,7 @@ public final class MainActivity extends ComponentActivity {
             Ui.space(schedule, 6);
             schedule.addView(Ui.text(this, dateLabel(upcoming.when()), 16, Ui.MUTED));
             dawn.addView(schedule, new LinearLayout.LayoutParams(0, -2, 1));
-            dawn.addView(new MorningViews.Sunrise(this), Ui.dp(this, 98), Ui.dp(this, 82));
+            if (!Ui.compact(this)) dawn.addView(new MorningViews.Sunrise(this), Ui.dp(this, 98), Ui.dp(this, 82));
             layout.addView(dawn);
             tick.run();
             Ui.space(layout, 12);
@@ -641,14 +641,17 @@ public final class MainActivity extends ComponentActivity {
         timeValue.setMaxLines(1);
         timeValue.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         timeValue.setAutoSizeTextTypeUniformWithConfiguration(24, 52, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        timeRow.addView(timeValue, new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
+        if (Ui.compact(this)) {
+            timeRow.setOrientation(LinearLayout.VERTICAL);
+            timeRow.addView(timeValue, -1, Ui.dp(this, 76));
+        } else timeRow.addView(timeValue, new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
         Button editTime = Ui.button(this, "Edit time", false);
         editTime.setContentDescription("Change alarm time, " + timeText(time));
         editTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
             draft = draft.withClock(hour, minute);
             render();
         }, draft.hour(), draft.minute(), android.text.format.DateFormat.is24HourFormat(this)).show());
-        timeRow.addView(editTime, -2, -2);
+        timeRow.addView(editTime, Ui.compact(this) ? -1 : -2, -2);
         layout.addView(timeRow, -1, -2);
 
         Button repeat = quietButton("");
@@ -658,7 +661,7 @@ public final class MainActivity extends ComponentActivity {
         refreshRepeatLabel(repeat);
 
         DayOfWeek first = WeekFields.of(Locale.getDefault()).getFirstDayOfWeek();
-        if (getResources().getConfiguration().screenWidthDp >= 388) {
+        if (!Ui.compact(this) && getResources().getConfiguration().screenWidthDp >= 388) {
             addWeekdayRow(first, 7, repeat);
         } else {
             addWeekdayRow(first, 4, repeat);
@@ -680,7 +683,7 @@ public final class MainActivity extends ComponentActivity {
             chip.setMinHeight(Ui.dp(this, 48));
             chip.setMinimumHeight(Ui.dp(this, 48));
             chip.setTextSize(17);
-            chip.setText(day.getDisplayName(count == 7 ? TextStyle.NARROW : TextStyle.SHORT, locale));
+            chip.setText(day.getDisplayName(count == 7 || Ui.compact(this) ? TextStyle.NARROW : TextStyle.SHORT, locale));
             chip.setContentDescription(day.getDisplayName(TextStyle.FULL, locale));
             chip.setChecked((draft.repeatDays() & bit) != 0);
             styleWeekday(chip, chip.isChecked());
@@ -836,6 +839,7 @@ public final class MainActivity extends ComponentActivity {
         EditText field = new EditText(this);
         field.setTextSize(18);
         field.setSingleLine(!multiline);
+        if (multiline) field.setMaxLines(4);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
         field.setHint(multiline ? "Shown when the alarm rings" : "Optional");
@@ -861,6 +865,7 @@ public final class MainActivity extends ComponentActivity {
         Ui.space(page, 8);
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        if (Ui.compact(this)) actions.setOrientation(LinearLayout.VERTICAL);
         if (existing) {
             Button delete = quietButton("Delete");
             delete.setContentDescription("Delete alarm");
@@ -871,7 +876,7 @@ public final class MainActivity extends ComponentActivity {
                         leaveEditor();
                     }).show());
             actions.addView(delete, -2, -2);
-            actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            if (!Ui.compact(this)) actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
         Button save = Ui.button(this, "Save alarm", true);
         save.setMinimumHeight(Ui.dp(this, 54));
@@ -879,7 +884,7 @@ public final class MainActivity extends ComponentActivity {
             if (!existing || draft.when() != 0) requestSave(draft);
             else { store.save(draft, false); leaveEditor(); }
         });
-        actions.addView(save, existing ? -2 : -1, -2);
+        actions.addView(save, existing && !Ui.compact(this) ? -2 : -1, -2);
         page.addView(actions, -1, -2);
     }
 

@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -23,6 +22,7 @@ final class MorningViews {
 
     static android.app.AlertDialog sheet(android.app.Activity activity, LinearLayout page) {
         android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        Ui.setInsets(scroll, 8, 8);
         scroll.addView(page);
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity)
                 .setView(scroll).create();
@@ -94,43 +94,6 @@ final class MorningViews {
                 canvas.drawPath(hills, ink);
             }
             canvas.restore();
-        }
-    }
-
-    static final class Dial extends View {
-        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF arc = new RectF();
-        private float fraction;
-        private boolean resting;
-
-        Dial(Context c) { super(c); }
-        void update(float progress, boolean rest) {
-            fraction = progress;
-            resting = rest;
-            invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float r = Math.min(getWidth(), getHeight()) / 2f;
-            canvas.translate(getWidth() / 2f, getHeight() / 2f);
-            line.setStyle(Paint.Style.FILL);
-            line.setColor(0xff28211d);
-            canvas.drawCircle(0, 0, r * .92f, line);
-            line.setStyle(Paint.Style.STROKE);
-            line.setStrokeCap(Paint.Cap.ROUND);
-            line.setStrokeWidth(r * .075f);
-            arc.set(-r * .93f, -r * .93f, r * .93f, r * .93f);
-            line.setColor(0xff47362c);
-            canvas.drawArc(arc, 0, 360, false, line);
-            line.setColor(resting ? 0xffb2cfbc : GOLD);
-            canvas.drawArc(arc, -90, 360 * fraction, false, line);
-            line.setStrokeWidth(r * .014f);
-            line.setColor(0xff957869);
-            for (int i = 0; i < 60; i++) {
-                canvas.drawLine(0, -.79f * r, 0, (i % 5 == 0 ? -.73f : -.77f) * r, line);
-                canvas.rotate(6);
-            }
         }
     }
 }

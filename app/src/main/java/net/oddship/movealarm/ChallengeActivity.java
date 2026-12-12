@@ -82,7 +82,7 @@ public final class ChallengeActivity extends ComponentActivity {
     private long lastFrame = -1, trackedMs, missingMs;
     private int previousCount;
     private String instructions() {
-        return round == null ? exercise.instructions : "Copy the pose. Keep shoulders and hands in view.";
+        return round == null ? exercise.instructions : PoseRound.NAMES[round.target()] + " · Hold for a beat";
     }
     private String cameraKey(String key) { return key + "." + (round == null ? exercise.name() : "MIRROR"); }
     private Button lensToggle;
@@ -225,8 +225,7 @@ public final class ChallengeActivity extends ComponentActivity {
         screen.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout chrome = Ui.column(this);
-        Ui.setInsets(chrome, 14, 7);
-        screen.addView(chrome, new FrameLayout.LayoutParams(-1, -1));
+        screen.addView(Ui.viewport(this, chrome, 14, 10), new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout top = Ui.column(this);
         top.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -252,16 +251,16 @@ public final class ChallengeActivity extends ComponentActivity {
         Ui.space(top, 5);
         score = Ui.text(this, "", 61, Ui.ACCENT);
         score.setMaxLines(1);
-        score.setAutoSizeTextTypeUniformWithConfiguration(30, 61, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        score.setAutoSizeTextTypeUniformWithConfiguration(15, 56, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         Ui.heading(score);
         score.setGravity(Gravity.CENTER);
-        top.addView(score, -1, Ui.dp(this, 76));
+        top.addView(score, -1, Ui.dp(this, 65));
         meter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         meter.setMax(goal);
         meter.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
         meter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff65564a));
         top.addView(meter, Ui.dp(this, 200), Ui.dp(this, 14));
-        Ui.space(top, 20);
+        Ui.space(top, 10);
         chrome.addView(top, -1, -2);
 
         practiceGuide = Ui.column(this);
@@ -288,24 +287,28 @@ public final class ChallengeActivity extends ComponentActivity {
                 practiceExample.setContentDescription(exercise.exampleDescription);
             }
         }
-        chrome.addView(practiceGuide, new LinearLayout.LayoutParams(-1, 0, 1));
+        int guideHeight = Ui.dp(this, practice ? 174 : 96);
+        chrome.addView(practiceGuide, new LinearLayout.LayoutParams(-1, guideHeight, 1));
+        Ui.space(chrome, 12);
 
         LinearLayout bottom = Ui.column(this);
         int pad = Ui.dp(this, 12);
         bottom.setPadding(pad, pad, pad, pad);
         bottom.setBackground(Ui.surface(this, 0xe51a1614, Ui.BORDER, 24));
-        cue = Ui.text(this, instructions(), 24, Ui.WHITE);
+        cue = Ui.text(this, instructions(), 20, Ui.WHITE);
         cue.setGravity(Gravity.CENTER);
         Ui.heading(cue);
         cue.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bottom.addView(cue, -1, -2);
+        Ui.space(bottom, 8);
         sound = CoachVoice.toggle(this, voice);
         bottom.addView(sound, -1, -2);
 
         Ui.space(bottom, 10);
         start = Ui.button(this, "Start camera", true);
         start.setOnClickListener(v -> requestCamera());
-        bottom.addView(start, -1, Ui.dp(this, 54));
+        start.setMinimumHeight(Ui.dp(this, 52));
+        bottom.addView(start, -1, -2);
 
         cameraControls = new LinearLayout(this);
         cameraControls.setPadding(0, Ui.dp(this, 8), 0, 0);
@@ -632,6 +635,7 @@ public final class ChallengeActivity extends ComponentActivity {
         start.setVisibility(android.view.View.VISIBLE);
         previewView.setVisibility(View.INVISIBLE);
         if (practice) practiceGuide.setVisibility(View.VISIBLE);
+        if (figure != null) figure.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
         message(text);
     }
 
@@ -656,7 +660,7 @@ public final class ChallengeActivity extends ComponentActivity {
         closeCamera();
         start.setVisibility(android.view.View.GONE);
         previewView.setVisibility(android.view.View.INVISIBLE);
-        practiceGuide.setVisibility(View.INVISIBLE);
+        practiceGuide.setVisibility(View.GONE);
         poseToggle.setVisibility(View.GONE);
         if (sound != null) sound.setVisibility(View.GONE);
         if (round != null) {

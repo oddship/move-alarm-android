@@ -27,6 +27,9 @@ public final class RoutineActivity extends ComponentActivity {
     private TextView stage, title, score, status, cue, next;
     private Button start, skip, timer, sound, lens, recap;
     private PreviewView view;
+    private CameraCoach.Figure guide;
+    private LinearLayout phases;
+    private int shownPhase = -1;
     private ProcessCameraProvider provider;
     private PoseDetector detector;
     private ImageAnalysis analysis;
@@ -49,31 +52,48 @@ public final class RoutineActivity extends ComponentActivity {
             finished = state.getBoolean("finished");
             timed = state.getBoolean("timed");
         }
-        ScrollView scroll = new ScrollView(this);
         LinearLayout page = Ui.column(this);
-        int pad = Ui.dp(this, 16);
-        page.setPadding(pad, pad * 2, pad, pad * 2);
-        scroll.addView(page);
+        page.setGravity(Gravity.CENTER_VERTICAL);
+        ScrollView scroll = Ui.viewport(this, page, 18, 16);
         stage = label(page, 14, MorningViews.GOLD);
-        title = label(page, 29, Ui.WHITE);
+        stage.setLetterSpacing(.06f);
+        title = label(page, 30, Ui.WHITE);
         Ui.heading(title);
+        phases = new LinearLayout(this);
+        for (int i = 0; i < order.length; i++) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Ui.dp(this, 5), 1);
+            if (i > 0) params.setMarginStart(Ui.dp(this, 5));
+            phases.addView(new View(this), params);
+        }
+        page.addView(phases, -1, -2);
+        Ui.space(page, 16);
+        guide = new CameraCoach.Figure(this);
+        int artHeight = Math.max(150, Math.min(275, getResources().getConfiguration().screenHeightDp / 3));
+        page.addView(guide, -1, Ui.dp(this, artHeight));
         view = new PreviewView(this);
         view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         view.setScaleType(PreviewView.ScaleType.FIT_CENTER);
         view.setVisibility(View.GONE);
         page.addView(view, -1, Ui.dp(this, Math.max(180, getResources().getConfiguration().screenHeightDp * .35f)));
+        Ui.space(page, 14);
         score = label(page, 32, Ui.WHITE);
-        status = label(page, 18, MorningViews.GOLD);
-        cue = label(page, 17, Ui.WHITE);
-        next = label(page, 15, Ui.MUTED);
+        Ui.heading(score);
+        status = label(page, 17, MorningViews.GOLD);
+        LinearLayout controls = MorningViews.panel(this, 14);
+        page.addView(controls, -1, -2);
+        cue = label(controls, 18, Ui.WHITE);
+        next = label(controls, 15, Ui.MUTED);
+        Ui.space(controls, 6);
         start = Ui.button(this, "Start camera", true);
         start.setOnClickListener(v -> { if (running) pause(); else begin(); });
-        page.addView(start, -1, -2);
+        addAction(controls, start);
         timer = Ui.button(this, "Timer only · no habit credit", false);
+        timer.setBackground(Ui.ripple(this));
+        timer.setTextColor(Ui.MUTED);
         timer.setOnClickListener(v -> { timed = true; begin(); });
-        page.addView(timer, -1, -2);
+        addAction(controls, timer);
         sound = CoachVoice.toggle(this, voice);
-        page.addView(sound, -1, -2);
+        addAction(controls, sound);
         lens = Ui.button(this, "Switch camera", false);
         lens.setOnClickListener(v -> {
             rear = !rear;
@@ -81,7 +101,7 @@ public final class RoutineActivity extends ComponentActivity {
             closeCamera();
             connect();
         });
-        page.addView(lens, -1, -2);
+        addAction(controls, lens);
         skip = Ui.button(this, "Skip interval", false);
         skip.setOnClickListener(v -> {
             MorningRoutine.Phase phase = MorningRoutine.at(elapsed);
@@ -90,17 +110,23 @@ public final class RoutineActivity extends ComponentActivity {
             advance(phase.end());
             draw();
         });
-        page.addView(skip, -1, -2);
+        addAction(controls, skip);
         recap = Ui.button(this, "Plan my next routine", true);
         recap.setVisibility(View.GONE);
         recap.setOnClickListener(v -> assistant.followUp(summary()));
-        page.addView(recap, -1, -2);
-        Button stop = Ui.button(this, "Finish", false);
+        addAction(controls, recap);
+        Button stop = Ui.button(this, "Back to alarms", false);
         stop.setBackground(Ui.ripple(this));
         stop.setOnClickListener(v -> finish());
-        page.addView(stop, -1, -2);
+        addAction(controls, stop);
         setContentView(scroll);
         draw();
+    }
+
+    private void addAction(LinearLayout parent, Button button) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = Ui.dp(this, 6);
+        parent.addView(button, params);
     }
 
     private TextView label(LinearLayout page, int size, int color) {
@@ -273,6 +299,8 @@ public final class RoutineActivity extends ComponentActivity {
             running = false;
             closeCamera();
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            guide.setVisibility(View.GONE);
+            phases.setVisibility(View.GONE);
             stage.setText("Morning routine");
             title.setText(credit ? "Routine complete" : "Session ended");
             score.setText(timed ? "" : java.util.Arrays.stream(counts).sum() + " reps");
@@ -286,13 +314,24 @@ public final class RoutineActivity extends ComponentActivity {
         int i = phase.index();
         boolean rest = phase.resting();
         MorningRoutine.Move move = MorningRoutine.MOVES[order[i]];
+        if (shownPhase != i) {
+            shownPhase = i;
+            for (int j = 0; j < order.length; j++)
+                phases.getChildAt(j).setBackground(Ui.surface(this,
+                        j < i ? Ui.ACCENT : j == i ? MorningViews.GOLD : Ui.BORDER, 0, 3));
+        }
+        boolean example = !running || timed || rest;
+        guide.setVisibility(example ? View.VISIBLE : View.GONE);
+        view.setVisibility(example ? View.GONE : View.VISIBLE);
+        if (example) guide.routine(order[rest && i < 6 ? i+1 : i]);
+        score.setVisibility(!running && elapsed == 0 ? View.GONE : View.VISIBLE);
         stage.setText((timed ? "Timer only" : "Camera routine") + " · " + (i+1) + " of 7");
         title.setText(rest ? "Rest" : move.title());
         score.setText(phase.remaining() + "s" + (timed || rest ? "" : "  ·  " + counts[i] + " reps"));
         status.setText(!issue.isEmpty() ? issue : !running ? (elapsed > 0 ? "Paused" : "45s moving · 15s rest")
-                : rest ? "Take a breath" : timed ? "Untracked" : !visible ? "Step into view"
+                : rest ? "Rest interval" : timed ? "Untracked" : !visible ? "Step into view"
                 : moving ? "Tracking" : "Move to start the clock");
-        cue.setText(rest ? "" : move.cue());
+        cue.setText(rest ? "Take a breath." : move.cue());
         String upcoming = i < 6 ? "Up next · " + MorningRoutine.MOVES[order[i+1]].title() : "Last round";
         next.setText(upcoming);
         start.setText(running ? "Pause" : timed || elapsed > 0 ? "Resume" : "Start camera");
