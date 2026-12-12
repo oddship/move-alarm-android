@@ -25,6 +25,13 @@ public class TimingTest {
         }
         assert MorningRoutine.at(420000) == null;
         assert MorningRoutine.at(421000) == null;
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 12);
+        assert HabitDays.first(today).getDayOfWeek().getValue() == 1;
+        assert HabitDays.stats(today, day -> false).days() == 0;
+        assert HabitDays.stats(today, day -> day.isBefore(today)).current() == 369;
+        assert HabitDays.stats(today, day -> !day.isBefore(today.minusDays(2))).current() == 3;
+        assert HabitDays.stats(today, day -> day.isBefore(today.minusDays(1))).current() == 0;
+        assert HabitDays.stats(today, day -> day.equals(today)).best() == 1;
         System.out.println("Timing checks passed");
     }
 }

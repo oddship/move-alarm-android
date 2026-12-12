@@ -516,6 +516,8 @@ public final class ChallengeActivity extends ComponentActivity {
                 if (!practice && isRinging()) {
                     AlarmStore.Ringing active = store.active();
                     dismissAlarm();
+                    if (active != null && !AlarmStore.TEST.equals(active.plan().id()))
+                        new Habits(this).complete(exercise.name());
                     offerRoutine = active != null && !AlarmStore.TEST.equals(active.plan().id()) && store.active() == null;
                 }
                 showStopped("Challenge complete");

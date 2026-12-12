@@ -31,6 +31,7 @@
         </activity>
         <activity android:name=".ChallengeActivity" android:exported="false"
             android:launchMode="singleTop" android:screenOrientation="portrait"/>
+        <activity android:name=".HabitActivity" android:exported="false"/>
         <activity android:name=".RoutineActivity" android:exported="false"/>
         <activity android:name=".BootAlarmActivity" android:directBootAware="true" android:exported="false"/>
         <receiver android:directBootAware="true" android:name=".AlarmReceiver" android:exported="false">

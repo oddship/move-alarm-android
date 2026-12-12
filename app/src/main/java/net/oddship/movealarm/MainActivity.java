@@ -375,6 +375,9 @@ public final class MainActivity extends ComponentActivity {
             Button routine = quietButton("7-minute morning routine");
             routine.setOnClickListener(v -> startActivity(new Intent(this, RoutineActivity.class)));
             layout.addView(routine);
+            Button history = quietButton("Movement history");
+            history.setOnClickListener(v -> startActivity(new Intent(this, HabitActivity.class)));
+            layout.addView(history);
             Button checkUpdates = quietButton("Check for updates");
             checkUpdates.setOnClickListener(v -> updates.check(true));
             layout.addView(checkUpdates);

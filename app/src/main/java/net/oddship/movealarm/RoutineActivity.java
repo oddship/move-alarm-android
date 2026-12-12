@@ -21,12 +21,16 @@ public final class RoutineActivity extends Activity {
     private Button pause, skip;
     private ProgressBar progress;
     private long elapsed, started, lastEnd;
-    private boolean running;
+    private boolean running, skipped, finished;
     private ToneGenerator tone;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) elapsed = state.getLong("elapsed");
+        if (state != null) {
+            elapsed = state.getLong("elapsed");
+            skipped = state.getBoolean("skipped");
+            finished = state.getBoolean("finished");
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
@@ -54,6 +58,7 @@ public final class RoutineActivity extends Activity {
         skip = Ui.button(this, "Skip interval", false);
         skip.setOnClickListener(v -> {
             MorningRoutine.Phase phase = MorningRoutine.at(position());
+            if (phase != null && !phase.resting()) skipped = true;
             elapsed = phase == null ? MorningRoutine.TOTAL : phase.end();
             started = SystemClock.elapsedRealtime();
             draw();
@@ -105,6 +110,9 @@ public final class RoutineActivity extends Activity {
         MorningRoutine.Phase phase = MorningRoutine.at(time);
         progress.setProgress((int) Math.min(time, MorningRoutine.TOTAL));
         if (phase == null) {
+            elapsed = MorningRoutine.TOTAL;
+            if (!finished && !skipped) new Habits(this).complete("routine");
+            finished = true;
             running = false;
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             stage.setText("Morning routine");
@@ -133,6 +141,8 @@ public final class RoutineActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putLong("elapsed", position());
+        state.putBoolean("skipped", skipped);
+        state.putBoolean("finished", finished);
         super.onSaveInstanceState(state);
     }
 
