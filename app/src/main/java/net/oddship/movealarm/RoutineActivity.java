@@ -112,7 +112,7 @@ public final class RoutineActivity extends ComponentActivity {
     }
 
     private void begin() {
-        if (!timed && checkSelfPermission(android.Manifest.permission.CAMERA) != 0) {
+        if (!timed && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1);
             return;
         }
@@ -127,7 +127,7 @@ public final class RoutineActivity extends ComponentActivity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
         if (code != 1) return;
-        if (grants.length > 0 && grants[0] == 0) begin();
+        if (grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) begin();
         else { issue = "Allow camera access in Settings or use the timer."; draw(); }
     }
 
