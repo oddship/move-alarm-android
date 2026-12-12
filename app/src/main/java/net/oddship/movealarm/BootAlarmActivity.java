@@ -29,13 +29,25 @@ public final class BootAlarmActivity extends Activity {
         Ui.space(page, 16);
         page.addView(Ui.text(this, "Unlock after restart to use the camera.", 18, Ui.MUTED));
         Ui.space(page, 24);
-        Button stop = Ui.button(this, "Stop alarm", true);
-        stop.setOnClickListener(v -> {
+        Button unlock = Ui.button(this, "Unlock for challenge", true);
+        unlock.setOnClickListener(v -> getSystemService(android.app.KeyguardManager.class)
+                .requestDismissKeyguard(this, new android.app.KeyguardManager.KeyguardDismissCallback() {
+                    @Override public void onDismissSucceeded() {
+                        if (AlarmStore.unlocked(BootAlarmActivity.this)) {
+                            startActivity(RingService.challenge(BootAlarmActivity.this, token));
+                            finish();
+                        }
+                    }
+                }));
+        page.addView(unlock);
+        Ui.space(page, 12);
+        Button stop = Ui.button(this, "Alarm help", false);
+        stop.setOnClickListener(v -> EmergencyStopDialog.show(this, () -> {
             Intent service = new Intent(this, RingService.class);
             if (store.finish(token) == null) stopService(service);
             else startService(service);
             finish();
-        });
+        }));
         page.addView(stop);
         setContentView(page);
     }

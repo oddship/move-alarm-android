@@ -398,6 +398,7 @@ public final class ChallengeActivity extends ComponentActivity {
         cameraControls.setVisibility(View.VISIBLE);
     }
 
+    @androidx.annotation.OptIn(markerClass = androidx.camera.core.ExperimentalCameraInfo.class)
     private void connectCamera() {
         if (cameraStarted || completed) return;
         int request = ++cameraRequest;

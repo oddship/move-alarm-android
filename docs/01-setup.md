@@ -27,7 +27,7 @@ Choose the built-in tone, your phone’s default alarm sound, or an audio file. 
 
 Tap **Check setup & test alarm**, review permissions and volume, then choose **Test in 30s** and lock your phone. The test uses your next alarm’s challenge, sound and vibration. You can cancel the test without changing your schedule. When it rings, tap the alarm notification if needed. Tap **Start camera** and complete the challenge.
 
-If the alarm stays quiet, check your alarm volume and tap **Review alarm permissions** in Move Alarm if it appears. After a restart, alarms can ring before the first unlock with the built-in sound and a simple stop button. Unlock to use the camera and your usual sound for subsequent alarms.
+If the alarm stays quiet, check your alarm volume and tap **Review alarm permissions** in Move Alarm if it appears. After a restart, alarms can ring before the first unlock with the built-in sound and the usual emergency stop. Unlock to use the camera and your usual sound for subsequent alarms.
 
 ## Keep moving
 
