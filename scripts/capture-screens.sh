@@ -26,13 +26,19 @@ public final class CaptureActivity extends Activity {
             finish();
             return;
         }
-        if ("assistant".equals(screen)) {
+        if ("coach".equals(screen)) {
+            CameraCoach.open(this);
+            return;
+        }
+        if ("assistant".equals(screen) || "input".equals(screen)) {
             android.widget.LinearLayout page = Ui.column(this);
             page.setPadding(48, 100, 48, 48);
             page.addView(Ui.text(this, "Move Alarm", 30, Ui.WHITE));
             page.addView(Ui.text(this, "Menu preview · simulated availability", 16, Ui.MUTED));
             setContentView(page);
-            new MorningAssistant(this).menu(plan -> {});
+            MorningAssistant helper = new MorningAssistant(this);
+            if ("input".equals(screen)) helper.briefing();
+            else helper.menu(plan -> {});
             return;
         }
         if ("home".equals(screen)) {
@@ -69,9 +75,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell appops set net.oddship.movealarm SCHEDULE_EXACT_ALARM allow
 adb shell pm grant net.oddship.movealarm android.permission.POST_NOTIFICATIONS
 mkdir -p captures
-for screen in history routine home assistant mirror; do
+for screen in history routine home assistant mirror coach input; do
   adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
   sleep 3
+  if [[ "$screen" == input ]]; then
+    adb shell input text "Walk%sat%s7am"
+    adb shell uiautomator dump /sdcard/form.xml
+    adb shell cat /sdcard/form.xml | grep -qi "Walk at 7am"
+  fi
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
   adb exec-out screencap -p >"captures/$screen.png"
   convert "captures/$screen.png" -resize 640x -quality 88 "captures/$screen.webp"

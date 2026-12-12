@@ -31,7 +31,7 @@ If the alarm stays quiet, check your alarm volume and tap **Review alarm permiss
 
 ## Keep moving
 
-Complete a real alarm challenge and tap **Start 7-minute routine**, or open the routine from the alarm list. The alarm has stopped and the camera is off. Each minute includes 45 seconds of movement and 15 seconds of rest. A short beep uses media volume. Pause, skip an interval or finish whenever you like. Leaving the screen pauses the timer.
+Complete a real alarm challenge and tap **Start 7-minute routine**, or open the routine from the alarm list. The alarm has stopped. Tap **Start camera** and face the phone with your hands and feet visible. Start with arms down and feet together. Each minute includes 45 seconds of tracked movement and 15 seconds of rest. The clock waits for the first rep and pauses when tracking drops or you stop moving for 4.5 seconds. You can also choose **Timer only**. After a tracked session, compatible phones can use the rep counts to plan a follow-up routine. Pause, skip an interval or finish whenever you like. Leaving the screen pauses the timer.
 
 ## Manage and update
 
@@ -50,7 +50,7 @@ The alarm list shows the past seven days. Tap the strip or **Movement history** 
 
 - A day counts once toward your streak, even if you finish several challenges.
 - Yesterday’s streak stays active while you still have time to move today. Missing a whole local day breaks it.
-- Practice, tests, emergency stops and timeouts earn no credit. A routine counts when its timer finishes with all seven movement intervals intact. You can skip rests. The camera is off during the routine.
+- Practice, tests, emergency stops and timeouts earn no credit. Only camera-tracked routines with all seven movement intervals completed count. You can skip rests.
 - History starts when you install this version. The app stores daily counts on this phone and trims older weeks as you record activity. Open **⋮** in Movement history and choose **Clear history** to erase the counts without changing your alarms.
 
 ## Use the on-device assistant

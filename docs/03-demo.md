@@ -30,8 +30,8 @@ Tap any screen to enlarge it. These captures use sample alarm and activity data 
     <figcaption><strong>Before bed</strong><br>Check the countdown and last seven days. Use Skip next for a day off.</figcaption>
   </figure>
   <figure>
-    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="March in place with a timer, instructions and a preview of shoulder rolls" loading="lazy"></a>
-    <figcaption><strong>After the challenge</strong><br>Start an optional seven-minute routine. The alarm is silent and the camera is off.</figcaption>
+    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="Morning routine setup with camera and timer options" loading="lazy"></a>
+    <figcaption><strong>After the challenge</strong><br>Start an optional seven-minute routine. Track reps with the camera or use a timer without habit credit.</figcaption>
   </figure>
   <figure>
     <a href="../_static/screenshots/history.webp"><img class="move-screen" src="../_static/screenshots/history.webp" alt="Amber weekly activity grid showing six consecutive days and details for the selected day" loading="lazy"></a>

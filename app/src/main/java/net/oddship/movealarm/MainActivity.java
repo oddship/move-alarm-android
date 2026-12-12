@@ -404,7 +404,7 @@ public final class MainActivity extends ComponentActivity {
             layout.addView(MorningViews.caption(this, "MORNING"));
             Ui.space(layout, 10);
             LinearLayout movement = MorningViews.panel(this, 2);
-            movement.addView(MorningViews.link(this, "Morning routine", "7 minutes  ·  7 standing movements",
+            movement.addView(MorningViews.link(this, "Morning routine", "Camera tracking  ·  7 minutes",
                     () -> startActivity(new Intent(this, RoutineActivity.class))));
             divider(movement);
             Habits habits = new Habits(this);

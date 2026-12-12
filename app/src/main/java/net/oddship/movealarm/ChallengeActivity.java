@@ -79,7 +79,6 @@ public final class ChallengeActivity extends ComponentActivity {
     private CameraCoach.Figure figure;
     private final CoachVoice voice = new CoachVoice();
     private Button sound;
-    private boolean speaking;
     private long lastFrame = -1, trackedMs, missingMs;
     private int previousCount;
     private String instructions() {
@@ -300,21 +299,8 @@ public final class ChallengeActivity extends ComponentActivity {
         Ui.heading(cue);
         cue.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bottom.addView(cue, -1, -2);
-        if (practice) {
-            sound = Ui.button(this, "Voice coach off", false);
-            sound.setBackground(Ui.ripple(this));
-            sound.setOnClickListener(v -> {
-                speaking = !speaking;
-                sound.setText(speaking ? "Voice coach on" : "Voice coach off");
-                if (!speaking) voice.close();
-                else voice.enable(this, () -> {
-                    speaking = false;
-                    voice.close();
-                    sound.setText("Offline voice unavailable");
-                });
-            });
-            bottom.addView(sound, -1, -2);
-        }
+        sound = CoachVoice.toggle(this, voice);
+        bottom.addView(sound, -1, -2);
 
         Ui.space(bottom, 10);
         start = Ui.button(this, "Start camera", true);
@@ -565,10 +551,10 @@ public final class ChallengeActivity extends ComponentActivity {
                 trackedMs += delta;
                 lastFrame = time;
                 if (result.cue().contains("in view") || result.cue().contains("camera frame")) missingMs += delta;
-                voice.feedback(result.cue(), result.count(), goal, time, exercise == Exercise.DANCE, false);
                 if (result.count() > previousCount) celebrate();
                 previousCount = result.count();
             }
+            voice.feedback(result.cue(), result.count(), goal, time, exercise == Exercise.DANCE, false);
             if (practice && result.cue() != null) cues.merge(result.cue(), 1, Integer::sum);
             updateScore(result.count());
             message(result.cue());

@@ -1,173 +1,330 @@
 package net.oddship.movealarm;
 
-import android.app.Activity;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.FrameLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.widget.*;
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.*;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.content.ContextCompat;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.pose.*;
+import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions;
+import static com.google.mlkit.vision.pose.PoseLandmark.*;
 
-public final class RoutineActivity extends Activity {
+public final class RoutineActivity extends ComponentActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView stage, title, seconds, cue, next;
-    private Button pause, skip;
-    private MorningViews.Dial dial;
-    private FrameLayout dialFrame;
-    private long elapsed, started, lastEnd;
-    private boolean running, skipped, finished;
-    private int[] order = MorningRoutine.DEFAULT;
-    private ToneGenerator tone;
+    private final MorningRoutine.Tracker tracker = new MorningRoutine.Tracker();
+    private final CoachVoice voice = new CoachVoice();
+    private final MorningAssistant assistant = new MorningAssistant(this);
+    private int[] order = MorningRoutine.DEFAULT, counts = new int[7];
+    private TextView stage, title, score, status, cue, next;
+    private Button start, skip, timer, sound, lens, recap;
+    private PreviewView view;
+    private ProcessCameraProvider provider;
+    private PoseDetector detector;
+    private ImageAnalysis analysis;
+    private Preview preview;
+    private boolean running, timed, skipped, finished, rear;
+    private long elapsed, tick, seen, lastFrame;
+    private int generation;
+    private String issue = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         String choice = getIntent().getStringExtra("routine");
         int[] custom = choice == null ? null : AssistantInput.order(choice);
         if (custom != null) order = custom;
+        rear = getSharedPreferences("coach", 0).getBoolean("routineRear", false);
         if (state != null) {
             elapsed = state.getLong("elapsed");
+            counts = state.getIntArray("counts");
             skipped = state.getBoolean("skipped");
             finished = state.getBoolean("finished");
+            timed = state.getBoolean("timed");
         }
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
-        int pad = Ui.dp(this, 24);
+        int pad = Ui.dp(this, 16);
         page.setPadding(pad, pad * 2, pad, pad * 2);
-        page.setGravity(Gravity.CENTER);
         scroll.addView(page);
-        stage = label(page, 15, MorningViews.GOLD);
-        stage.setLetterSpacing(.08f);
-        Ui.space(page, 14);
-        title = label(page, 34, Ui.WHITE);
-        title.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        stage = label(page, 14, MorningViews.GOLD);
+        title = label(page, 29, Ui.WHITE);
         Ui.heading(title);
-        Ui.space(page, 12);
-        dialFrame = new FrameLayout(this);
-        dial = new MorningViews.Dial(this);
-        dialFrame.addView(dial, -1, -1);
-        seconds = Ui.text(this, "", 66, Ui.WHITE);
-        seconds.setGravity(Gravity.CENTER);
-        seconds.setAutoSizeTextTypeUniformWithConfiguration(20, 66, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
-        seconds.setMaxLines(1);
-        int size = Ui.dp(this, Math.min(236, getResources().getConfiguration().screenWidthDp - 56));
-        dialFrame.addView(seconds, new FrameLayout.LayoutParams(size * 2 / 3, size / 2, Gravity.CENTER));
-        page.addView(dialFrame, size, size);
-        Ui.space(page, 24);
-        cue = label(page, 20, Ui.WHITE);
-        Ui.space(page, 8);
-        next = label(page, 16, Ui.MUTED);
-        Ui.space(page, 26);
-        LinearLayout actions = new LinearLayout(this);
-        page.addView(actions);
-        pause = Ui.button(this, "Pause", true);
-        pause.setOnClickListener(v -> { if (running) freeze(); else resumeClock(); });
-        actions.addView(pause, new LinearLayout.LayoutParams(0, -2, 1));
-        actions.addView(new android.view.View(this), Ui.dp(this, 10), 1);
+        view = new PreviewView(this);
+        view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
+        view.setScaleType(PreviewView.ScaleType.FIT_CENTER);
+        view.setVisibility(View.GONE);
+        page.addView(view, -1, Ui.dp(this, Math.max(180, getResources().getConfiguration().screenHeightDp * .35f)));
+        score = label(page, 32, Ui.WHITE);
+        status = label(page, 18, MorningViews.GOLD);
+        cue = label(page, 17, Ui.WHITE);
+        next = label(page, 15, Ui.MUTED);
+        start = Ui.button(this, "Start camera", true);
+        start.setOnClickListener(v -> { if (running) pause(); else begin(); });
+        page.addView(start, -1, -2);
+        timer = Ui.button(this, "Timer only · no habit credit", false);
+        timer.setOnClickListener(v -> { timed = true; begin(); });
+        page.addView(timer, -1, -2);
+        sound = CoachVoice.toggle(this, voice);
+        page.addView(sound, -1, -2);
+        lens = Ui.button(this, "Switch camera", false);
+        lens.setOnClickListener(v -> {
+            rear = !rear;
+            getSharedPreferences("coach", 0).edit().putBoolean("routineRear", rear).apply();
+            closeCamera();
+            connect();
+        });
+        page.addView(lens, -1, -2);
         skip = Ui.button(this, "Skip interval", false);
         skip.setOnClickListener(v -> {
-            MorningRoutine.Phase phase = MorningRoutine.at(position());
-            if (phase != null && !phase.resting()) skipped = true;
-            elapsed = phase == null ? MorningRoutine.TOTAL : phase.end();
-            started = SystemClock.elapsedRealtime();
+            MorningRoutine.Phase phase = MorningRoutine.at(elapsed);
+            if (phase == null) return;
+            if (!phase.resting()) skipped = true;
+            advance(phase.end());
             draw();
         });
-        actions.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
-        Ui.space(page, 8);
+        page.addView(skip, -1, -2);
+        recap = Ui.button(this, "Plan my next routine", true);
+        recap.setVisibility(View.GONE);
+        recap.setOnClickListener(v -> assistant.followUp(summary()));
+        page.addView(recap, -1, -2);
         Button stop = Ui.button(this, "Finish", false);
         stop.setBackground(Ui.ripple(this));
-        stop.setTextColor(Ui.MUTED);
         stop.setOnClickListener(v -> finish());
         page.addView(stop, -1, -2);
         setContentView(scroll);
-        if (state == null) resumeClock(); else freeze();
-    }
-
-    private TextView label(LinearLayout page, int size, int colour) {
-        TextView view = Ui.text(this, "", size, colour);
-        view.setGravity(Gravity.CENTER);
-        page.addView(view, -1, -2);
-        Ui.space(page, 12);
-        return view;
-    }
-
-    private long position() {
-        return elapsed + (running ? SystemClock.elapsedRealtime() - started : 0);
-    }
-
-    private void resumeClock() {
-        if (tone == null) {
-            try { tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 45); }
-            catch (RuntimeException ignored) { /* Visual cues still work. */ }
-        }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        running = true;
-        started = SystemClock.elapsedRealtime();
-        pause.setText("Pause");
         draw();
     }
 
-    private void freeze() {
-        elapsed = position();
+    private TextView label(LinearLayout page, int size, int color) {
+        TextView label = Ui.text(this, "", size, color);
+        label.setGravity(Gravity.CENTER);
+        page.addView(label, -1, -2);
+        Ui.space(page, 8);
+        return label;
+    }
+
+    private void begin() {
+        if (!timed && checkSelfPermission(android.Manifest.permission.CAMERA) != 0) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1);
+            return;
+        }
+        issue = "";
+        running = true;
+        tick = SystemClock.elapsedRealtime();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!timed) connect();
+        draw();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(code, permissions, grants);
+        if (code != 1) return;
+        if (grants.length > 0 && grants[0] == 0) begin();
+        else { issue = "Allow camera access in Settings or use the timer."; draw(); }
+    }
+
+    private void connect() {
+        int token = ++generation;
+        view.setVisibility(View.VISIBLE);
+        var future = ProcessCameraProvider.getInstance(this);
+        future.addListener(() -> {
+            if (generation != token) return;
+            try {
+                provider = future.get();
+                boolean front = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA);
+                boolean back = provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA);
+                rear = !front || (rear && back);
+                lens.setVisibility(front && back ? View.VISIBLE : View.GONE);
+                preview = new Preview.Builder().build();
+                preview.setSurfaceProvider(view.getSurfaceProvider());
+                analysis = new ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
+                detector = PoseDetection.getClient(new PoseDetectorOptions.Builder()
+                        .setDetectorMode(PoseDetectorOptions.STREAM_MODE).build());
+                analysis.setAnalyzer(ContextCompat.getMainExecutor(this), this::analyze);
+                Camera camera = provider.bindToLifecycle(this,
+                        rear ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA,
+                        preview, analysis);
+                camera.getCameraInfo().getCameraState().observe(this, state -> {
+                    if (generation == token && state.getError() != null) unavailable();
+                });
+                var zoom = camera.getCameraInfo().getZoomState().getValue();
+                if (zoom != null && zoom.getMinZoomRatio() < 1)
+                    camera.getCameraControl().setZoomRatio(zoom.getMinZoomRatio());
+            } catch (Exception e) { unavailable(); }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void unavailable() {
+        issue = "Tracking unavailable. Retry or use the timer.";
+        pause();
+    }
+
+    @androidx.annotation.OptIn(markerClass = ExperimentalGetImage.class)
+    private void analyze(ImageProxy frame) {
+        int token = generation;
+        MorningRoutine.Phase phase = MorningRoutine.at(elapsed);
+        if (phase == null || phase.resting() || frame.getImage() == null || detector == null) {
+            frame.close();
+            return;
+        }
+        try {
+            detector.process(InputImage.fromMediaImage(frame.getImage(), frame.getImageInfo().getRotationDegrees()))
+                    .addOnCompleteListener(task -> {
+                        frame.close();
+                        if (token != generation || elapsed >= phase.end()) return;
+                        if (!task.isSuccessful()) { unavailable(); return; }
+                        track(task.getResult(), phase.index());
+                    });
+        } catch (RuntimeException e) { frame.close(); unavailable(); }
+    }
+
+    private void track(Pose pose, int index) {
+        int move = order[index];
+        boolean arms = move == 1 || move == 3 || move == 4 || move == 8;
+        int[] ids = {LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP,
+                LEFT_ANKLE, RIGHT_ANKLE, LEFT_KNEE, RIGHT_KNEE, LEFT_WRIST, RIGHT_WRIST};
+        float[] x = new float[10], y = new float[10];
+        for (int i = 0; i < ids.length; i++) {
+            if ((i >= 8 && !arms) || (i >= 4 && i < 8 && arms && move != 4)) continue;
+            PoseLandmark point = pose.getPoseLandmark(ids[i]);
+            if (point == null || point.getInFrameLikelihood() < .65f) {
+                seen = 0;
+                tracker.reset();
+                return;
+            }
+            x[i] = point.getPosition().x;
+            y[i] = point.getPosition().y;
+        }
+        float hip = (y[2] + y[3]) / 2, scale = hip - (y[0] + y[1]) / 2;
+        if (scale < 20) { tracker.reset(); seen = 0; return; }
+        seen = SystemClock.elapsedRealtime();
+        if (seen - lastFrame > 750) tracker.reset();
+        lastFrame = seen;
+        if (tracker.update(move, seen, Math.abs(y[4]-y[5])/scale, Math.abs(x[4]-x[5])/scale,
+                Math.abs(y[6]-y[7])/scale, (hip-Math.min(y[8],y[9]))/scale,
+                (hip-Math.max(y[8],y[9]))/scale)) counts[index]++;
+    }
+
+    private void closeCamera() {
+        generation++;
+        tracker.reset();
+        seen = 0;
+        if (analysis != null) analysis.clearAnalyzer();
+        if (provider != null && preview != null && analysis != null) provider.unbind(preview, analysis);
+        if (detector != null) detector.close();
+        detector = null;
+        analysis = null;
+        preview = null;
+        lens.setVisibility(View.GONE);
+        view.setVisibility(View.GONE);
+    }
+
+    private void pause() {
         running = false;
-        pause.setText("Resume");
+        closeCamera();
+        voice.stop();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         draw();
     }
 
+    private void advance(long end) {
+        elapsed = end;
+        tracker.reset();
+        seen = 0;
+        tick = SystemClock.elapsedRealtime();
+    }
+
+    private String summary() {
+        java.util.StringJoiner list = new java.util.StringJoiner("\n");
+        for (int i = 0; i < order.length; i++)
+            list.add(MorningRoutine.MOVES[order[i]].title() + " · " + counts[i]);
+        return list.toString();
+    }
+
     private void draw() {
         handler.removeCallbacksAndMessages(null);
-        long time = position();
-        MorningRoutine.Phase phase = MorningRoutine.at(time);
-
+        long now = SystemClock.elapsedRealtime();
+        MorningRoutine.Phase phase = MorningRoutine.at(elapsed);
+        boolean visible = seen != 0 && now - seen < 750;
+        boolean moving = visible && tracker.active(now);
+        if (running && phase != null && (timed || phase.resting() || moving)) {
+            elapsed += Math.min(300, now - tick);
+            if (elapsed >= phase.end()) {
+                advance(phase.end());
+                phase = MorningRoutine.at(elapsed);
+                visible = moving = false;
+            }
+        }
+        tick = now;
         if (phase == null) {
-            elapsed = MorningRoutine.TOTAL;
-            if (!finished && !skipped) new Habits(this).complete("routine");
+            boolean credit = !skipped && !timed && java.util.Arrays.stream(counts).allMatch(n -> n > 0);
+            if (!finished && credit) new Habits(this).complete("routine");
+            if (!finished) voice.prompt("Routine finished");
             finished = true;
             running = false;
+            closeCamera();
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             stage.setText("Morning routine");
-            title.setText("All done");
-            dialFrame.setVisibility(android.view.View.GONE);
-            cue.setText("Enjoy your morning.");
+            title.setText(credit ? "Routine complete" : "Session ended");
+            score.setText(timed ? "" : java.util.Arrays.stream(counts).sum() + " reps");
+            cue.setText(timed ? "" : summary());
+            status.setText(credit ? "Added to movement history" : "No habit credit");
             next.setText("");
-            pause.setVisibility(android.view.View.GONE);
-            skip.setVisibility(android.view.View.GONE);
+            for (Button b : new Button[]{start, timer, skip, sound}) b.setVisibility(View.GONE);
+            if (credit) assistant.probe(() -> recap.setVisibility(View.VISIBLE));
             return;
         }
-        if (running && lastEnd != 0 && lastEnd != phase.end() && tone != null)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180);
-        lastEnd = phase.end();
         int i = phase.index();
+        boolean rest = phase.resting();
         MorningRoutine.Move move = MorningRoutine.MOVES[order[i]];
-        stage.setText((running ? "Morning routine" : "Paused") + " · " + (i + 1) + " of " + order.length);
-        String heading = phase.resting() ? "Rest" : move.title();
-        if (!heading.contentEquals(title.getText())) title.setText(heading);
-        dial.update((phase.end() - time) / (phase.resting() ? 15000f : 45000f), phase.resting());
-        seconds.setText(phase.remaining() + "s");
-        cue.setText(phase.resting() ? "Take a breath." : move.cue());
-        next.setText(i + 1 < order.length ? "Up next · " + MorningRoutine.MOVES[order[i + 1]].title()
-                : "Last round");
-        if (running) handler.postDelayed(this::draw, 1000 - time % 1000);
+        stage.setText((timed ? "Timer only" : "Camera routine") + " · " + (i+1) + " of 7");
+        title.setText(rest ? "Rest" : move.title());
+        score.setText(phase.remaining() + "s" + (timed || rest ? "" : "  ·  " + counts[i] + " reps"));
+        status.setText(!issue.isEmpty() ? issue : !running ? (elapsed > 0 ? "Paused" : "45s moving · 15s rest")
+                : rest ? "Take a breath" : timed ? "Untracked" : !visible ? "Step into view"
+                : moving ? "Tracking" : "Move to start the clock");
+        cue.setText(rest ? "" : move.cue());
+        String upcoming = i < 6 ? "Up next · " + MorningRoutine.MOVES[order[i+1]].title() : "Last round";
+        next.setText(upcoming);
+        start.setText(running ? "Pause" : timed || elapsed > 0 ? "Resume" : "Start camera");
+        timer.setVisibility(!running && !timed ? View.VISIBLE : View.GONE);
+        skip.setVisibility(running ? View.VISIBLE : View.GONE);
+        if (!running) lens.setVisibility(View.GONE);
+        if (running) {
+            voice.prompt(rest ? "Rest. " + upcoming : move.title() + ". " + move.cue());
+            handler.postDelayed(this::draw, 150);
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putLong("elapsed", position());
+        state.putLong("elapsed", elapsed);
+        state.putIntArray("counts", counts);
         state.putBoolean("skipped", skipped);
+        state.putBoolean("timed", timed);
         state.putBoolean("finished", finished);
         super.onSaveInstanceState(state);
     }
 
     @Override protected void onPause() {
-        if (running) freeze();
-        if (tone != null) { tone.release(); tone = null; }
+        if (running) pause();
+        voice.stop();
         super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        closeCamera();
+        voice.close();
+        assistant.close();
+        super.onDestroy();
     }
 }

@@ -31,9 +31,7 @@ final class MorningAssistant {
         title.setPadding(inset, inset, inset, 0);
         page.addView(title);
         Ui.space(page, 12);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(screen);
-        scroll.addView(page);
-        AlertDialog dialog = new AlertDialog.Builder(screen).setView(scroll).create();
+        AlertDialog dialog = MorningViews.sheet(screen, page);
         page.addView(MorningViews.link(screen, "Mix a mirror round", "Design a camera game in six poses.",
                 () -> { dialog.dismiss(); mirror(); }));
         page.addView(MorningViews.link(screen, "Describe an alarm", "Review the time and days before saving.",
@@ -46,30 +44,73 @@ final class MorningAssistant {
         close.setOnClickListener(v -> dialog.dismiss());
         page.addView(close);
         dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-            dialog.getWindow().setGravity(android.view.Gravity.BOTTOM);
-            dialog.getWindow().setLayout(-1, -2);
-        }
     }
 
-    private void input(String title, String message, String hint, Consumer<String> submit) {
+    private Runnable retry;
+    private String lastSession = "";
+
+    private void input(String title, String message, String example, Consumer<String> submit) {
+        edit(title, message, example, "", submit);
+    }
+
+    private void edit(String title, String message, String example, String draft, Consumer<String> submit) {
+        android.widget.LinearLayout page = MorningViews.panel(screen, 22);
+        AlertDialog dialog = MorningViews.sheet(screen, page);
+        android.widget.TextView heading = Ui.text(screen, title, 23, Ui.WHITE);
+        Ui.heading(heading);
+        page.addView(heading);
+        Ui.space(page, 8);
+        page.addView(Ui.text(screen, message, 16, Ui.MUTED));
+        Ui.space(page, 16);
         EditText field = new EditText(screen);
-        field.setHint(hint);
+        field.setHint("Type your request or use the example");
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        field.setMinLines(3);
         field.setMaxLines(5);
+        field.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        field.setTextSize(17);
+        field.setTextColor(Ui.WHITE);
+        field.setHintTextColor(Ui.MUTED);
+        field.setBackground(Ui.surface(screen, Ui.BG, MorningViews.GOLD, 14));
+        int inset = Ui.dp(screen, 14);
+        field.setPadding(inset, inset, inset, inset);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(600)});
-        new AlertDialog.Builder(screen).setTitle(title).setMessage(message).setView(field)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Generate", (dialog, which) -> {
-                    String text = field.getText().toString().trim();
-                    if (!text.isEmpty()) submit.accept(text);
-                }).show();
+        field.setText(draft);
+        field.setSelection(field.length());
+        page.addView(field, -1, -2);
+        page.addView(MorningViews.link(screen, "Use example", example, () -> {
+            field.setText(example);
+            field.setSelection(field.length());
+            field.requestFocus();
+        }));
+        android.widget.Button go = Ui.button(screen, "Generate on device", true);
+        go.setOnClickListener(v -> {
+            String text = field.getText().toString().trim();
+            if (text.isEmpty()) { field.setError("Enter a request or tap Use example"); return; }
+            retry = () -> edit(title, message, example, text, submit);
+            dialog.dismiss();
+            submit.accept(text);
+        });
+        page.addView(go, -1, -2);
+        android.widget.Button cancel = Ui.button(screen, "Cancel", false);
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        page.addView(cancel, -1, -2);
+        dialog.show();
+        field.requestFocus();
+        field.post(() -> screen.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));
+    }
+
+    private void revise() {
+        if (retry != null) retry.run();
     }
 
     private void ask(String prompt, Consumer<String> answer) {
         progress = new AlertDialog.Builder(screen).setMessage("Working on this phone…")
-                .setNegativeButton("Cancel", (d, i) -> nano.cancel())
-                .setOnCancelListener(d -> nano.cancel()).show();
+                .setNegativeButton("Cancel", (d, i) -> { nano.cancel(); revise(); })
+                .setOnCancelListener(d -> { nano.cancel(); revise(); }).show();
         nano.ask(prompt, result -> {
             if (progress == null || screen.isFinishing() || screen.isDestroyed()) return;
             progress.dismiss();
@@ -83,7 +124,9 @@ final class MorningAssistant {
     }
 
     private void show(String title, String text) {
-        new AlertDialog.Builder(screen).setTitle(title).setMessage(text).setPositiveButton("Done", null).show();
+        AlertDialog.Builder result = new AlertDialog.Builder(screen).setTitle(title).setMessage(text);
+        if (retry != null) result.setNeutralButton("Edit request", (d, i) -> revise());
+        result.setPositiveButton("Done", null).show();
     }
 
     private void mirror() {
@@ -92,7 +135,7 @@ final class MorningAssistant {
                 ask("Compose a six-pose game. Output exactly six digits without separators. "
                         + "0 hands up, 1 wings out, 2 hands down, 3 left hand up, 4 right hand up. "
                         + "Never repeat a digit consecutively. Example: 343401. Preference: " + text, output -> {
-                    String sequence = output.replace(" ", "");
+                    String sequence = output.replaceAll("[,\\s]+", "");
                     boolean valid = PoseRound.valid(sequence);
                     String ids = valid ? sequence : PoseRound.shuffle();
                     StringJoiner moves = new StringJoiner("\n");
@@ -100,6 +143,7 @@ final class MorningAssistant {
                         moves.add((i + 1) + ". " + PoseRound.NAMES[ids.charAt(i) - '0']);
                     new AlertDialog.Builder(screen).setTitle(valid ? "Your mirror round" : "Try a shuffled round instead")
                             .setMessage(moves.toString()).setNegativeButton("Cancel", null)
+                            .setNeutralButton("Edit", (d, i) -> revise())
                             .setPositiveButton("Preview", (d, i) -> CameraCoach.play(screen, ids)).show();
                 }));
     }
@@ -123,15 +167,25 @@ final class MorningAssistant {
                 }));
     }
 
+    void followUp(String summary) {
+        lastSession = summary;
+        routine();
+    }
+
     private void routine() {
-        input("Personalise a routine", "Uses your last seven days of completions on this phone. Preview all seven minutes before starting.",
-                "Quiet movements for a small room", text ->
+        input("Personalise a routine", lastSession.isEmpty()
+                ? "Preview seven camera-tracked moves based on your last week."
+                : "Uses the reps you just completed. Tell the coach what you want to change.",
+                lastSession.isEmpty() ? "Quiet movements for a small room"
+                        : "Keep my most repeated moves and swap out two others", text ->
                 ask("Choose five distinct movement numbers for a morning routine with a fixed warmup and cooldown. "
-                        + "Return only five numbers separated by spaces. 1 shoulder rolls, 2 side steps, "
-                        + "3 heel raises, 4 step jacks, 5 knee lifts, 6 arm circles, 7 heel taps. "
+                        + "Return only five numbers separated by spaces. 1 arm raises, 2 side steps, "
+                        + "3 side reaches, 4 step jacks, 5 knee lifts, 6 elbow bends, 7 side taps. "
                         + "Use recent activity to vary movement. Recent activity: " + new Habits(screen).recent()
+                        + " Last session rep counts: " + lastSession
                         + " Preference: " + text, output -> {
-                    int[] order = AssistantInput.order(output);
+                    String sequence = output.trim().replaceAll("[,\\s]+", " ");
+                    int[] order = AssistantInput.order(sequence);
                     if (order == null) {
                         show("Couldn’t build a routine", "Try another description or use the standard routine.");
                         return;
@@ -142,17 +196,22 @@ final class MorningAssistant {
                     new AlertDialog.Builder(screen).setTitle("Your seven minutes")
                             .setMessage(list + "\n\n45 seconds moving · 15 seconds rest")
                             .setNegativeButton("Cancel", null)
+                            .setNeutralButton("Edit", (d, i) -> revise())
                             .setPositiveButton("Start", (d, i) -> screen.startActivity(
-                                    new Intent(screen, RoutineActivity.class).putExtra("routine", output))).show();
+                                    new Intent(screen, RoutineActivity.class).putExtra("routine", sequence))).show();
                 }));
     }
 
-    private void briefing() {
+    void briefing() {
         input("Morning briefing", "Summarise your own notes locally. No calendar or inbox access.",
                 "9 am stand-up, send drawings by lunch, groceries", text ->
                 ask("Turn the following notes into a concise morning briefing in time order. "
                         + "Use only facts in the notes. Preserve dates and times. Do not invent tasks. Notes: " + text,
-                        output -> show("Morning briefing · AI", output)));
+                        output -> new AlertDialog.Builder(screen).setTitle("Morning briefing · AI")
+                                .setMessage(output).setNegativeButton("Done", null)
+                                .setNeutralButton("Edit", (d, i) -> revise())
+                                .setPositiveButton("Copy", (d, i) -> screen.getSystemService(android.content.ClipboardManager.class)
+                                        .setPrimaryClip(android.content.ClipData.newPlainText("Morning briefing", output))).show()));
     }
 
     void coach(Exercise exercise, String signals) {

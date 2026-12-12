@@ -11,10 +11,46 @@ final class CoachVoice {
     private long changed, last;
     private boolean ready;
 
-    void enable(Context context, Runnable unavailable) {
+    private int generation;
+
+    static boolean enabled(Context context) {
+        return context.getSharedPreferences("coach", 0).getBoolean("voice", false);
+    }
+
+    static android.widget.Button toggle(Context context, CoachVoice session) {
+        android.widget.Button button = Ui.button(context, "", false);
+        Runnable refresh = () -> {
+            boolean on = enabled(context);
+            button.setText(on ? "Voice coach on" : "Voice coach off");
+            button.setSelected(on);
+            button.setTextColor(on ? MorningViews.GOLD : Ui.MUTED);
+            if (session == null) return;
+            session.close();
+            if (on) session.enable(context, () -> {
+                session.close();
+                button.setText("Voice on · offline English unavailable");
+            });
+        };
+        button.setOnClickListener(view -> {
+            context.getSharedPreferences("coach", 0).edit().putBoolean("voice", !enabled(context)).apply();
+            refresh.run();
+        });
+        refresh.run();
+        return button;
+    }
+
+    void prompt(String line) {
+        if (ready && !line.equals(previous)) {
+            previous = line;
+            say(line, android.os.SystemClock.elapsedRealtime());
+        }
+    }
+
+    private void enable(Context context, Runnable unavailable) {
+        int token = ++generation;
         try {
             speech = new TextToSpeech(context.getApplicationContext(), status -> {
-                if (speech == null) return;
+                if (token != generation || speech == null) return;
                 if (status == TextToSpeech.SUCCESS && speech.getVoices() != null) {
                     for (Voice voice : speech.getVoices()) {
                         if (voice.getFeatures() == null || voice.isNetworkConnectionRequired() || !"en".equals(voice.getLocale().getLanguage())
@@ -48,8 +84,10 @@ final class CoachVoice {
         speech.speak(line, TextToSpeech.QUEUE_FLUSH, null, "coach");
     }
 
-    void stop() { if (speech != null) speech.stop(); }
+    void stop() { previous = ""; if (speech != null) speech.stop(); }
     void close() {
+        generation++;
+        previous = "";
         ready = false;
         if (speech != null) { speech.stop(); speech.shutdown(); speech = null; }
     }

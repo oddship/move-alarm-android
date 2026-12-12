@@ -21,6 +21,22 @@ final class MorningViews {
         return label;
     }
 
+    static android.app.AlertDialog sheet(android.app.Activity activity, LinearLayout page) {
+        android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.addView(page);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity)
+                .setView(scroll).create();
+        dialog.setOnShowListener(d -> {
+            android.view.Window window = dialog.getWindow();
+            if (window == null) return;
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            window.setGravity(Gravity.BOTTOM);
+            window.setLayout(-1, -2);
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        });
+        return dialog;
+    }
+
     static LinearLayout panel(Context c, int padding) {
         LinearLayout panel = Ui.column(c);
         int p = Ui.dp(c, padding);

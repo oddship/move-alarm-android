@@ -23,6 +23,18 @@ public class TimingTest {
             assert MorningRoutine.at(start + 45000).remaining() == 15;
             assert MorningRoutine.at(start + 59999).remaining() == 1;
         }
+        for (int id = 0; id < MorningRoutine.MOVES.length; id++) {
+            MorningRoutine.Tracker tracker = new MorningRoutine.Tracker();
+            assert !tracker.active(0);
+            assert !tracker.update(id, 0, 0, .4f, 0, 0, 0);
+            assert !tracker.update(id, 300, .4f, 2, .5f, 2, 2);
+            assert tracker.update(id, 400, .4f, 2, .5f, 2, 2);
+            assert !tracker.update(id, 900, .4f, 2, .5f, 2, 2);
+            assert tracker.active(1000) && !tracker.active(4900);
+            tracker.reset();
+            assert !tracker.update(id, 5000, .4f, 2, .5f, 2, 2);
+            assert !tracker.update(id, 5100, .4f, 2, .5f, 2, 2);
+        }
         assert MorningRoutine.at(420000) == null;
         assert MorningRoutine.at(421000) == null;
         java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 12);

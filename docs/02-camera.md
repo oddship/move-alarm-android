@@ -32,7 +32,7 @@ On phones with Gemini Nano ready, finish a practice and tap **Get a practice tip
 
 ## Camera coach
 
-Open **Camera coach** on the alarm list to practise without setting an alarm. Choose push-ups, jumping jacks or dance. Tap **Voice coach off** to turn on spoken reminders, rep counts and five-second dance milestones. Voice starts off each session and needs an installed offline English voice. Screen cues work without speech.
+Open **Camera coach** on the alarm list to practise without setting an alarm. Choose push-ups, jumping jacks or dance. Tap **Voice coach off** to turn on spoken reminders, rep counts and five-second dance milestones. The switch is shared across alarms, practice, Mirror Match and routines. It starts off and remembers your choice. Speech needs an installed offline English voice. Screen cues work without speech.
 
 After practice, the screen shows elapsed tracking time and an estimate of how often the detector could see the required joints. These numbers describe camera tracking, not your technique. On a supported phone, tap **Get a practice tip** to ask Gemini Nano for a short recap based on those numbers and the detector cues.
 

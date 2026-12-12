@@ -14,22 +14,27 @@ final class CameraCoach {
 
     static void open(Activity activity) {
         LinearLayout page = MorningViews.panel(activity, 12);
-        ScrollView scroll = new ScrollView(activity);
-        scroll.addView(page);
-        AlertDialog dialog = new AlertDialog.Builder(activity).setView(scroll)
-                .setNegativeButton("Close", null).create();
+        AlertDialog dialog = MorningViews.sheet(activity, page);
+        page.addView(CoachVoice.toggle(activity, null), -1, -2);
+        page.addView(MorningViews.link(activity, "Morning routine", "Seven camera-tracked movements", () -> {
+            dialog.dismiss();
+            activity.startActivity(new Intent(activity, RoutineActivity.class));
+        }));
         page.addView(MorningViews.link(activity, "Mirror match", "Copy six poses. Hold each for a beat.", () -> {
             dialog.dismiss();
             play(activity, PoseRound.shuffle());
         }));
         for (Exercise ex : Exercise.values()) {
-            page.addView(MorningViews.link(activity, ex.title, ex.defaultGoal + " " + ex.unit + " · optional voice cues", () -> {
+            page.addView(MorningViews.link(activity, ex.title, ex.defaultGoal + " " + ex.unit, () -> {
                 dialog.dismiss();
                 activity.startActivity(new Intent(activity, ChallengeActivity.class)
                         .putExtra(AlarmStore.PRACTICE, true).putExtra(AlarmStore.EXERCISE, ex.name())
                         .putExtra(AlarmStore.GOAL, ex.defaultGoal));
             }));
         }
+        android.widget.Button close = Ui.button(activity, "Close", false);
+        close.setOnClickListener(v -> dialog.dismiss());
+        page.addView(close, -1, -2);
         dialog.show();
     }
 
