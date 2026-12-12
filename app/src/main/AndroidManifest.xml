@@ -31,8 +31,11 @@
         </activity>
         <activity android:name=".ChallengeActivity" android:exported="false"
             android:launchMode="singleTop" android:screenOrientation="portrait"/>
-        <receiver android:name=".AlarmReceiver" android:exported="false">
+        <activity android:name=".RoutineActivity" android:exported="false"/>
+        <activity android:name=".BootAlarmActivity" android:directBootAware="true" android:exported="false"/>
+        <receiver android:directBootAware="true" android:name=".AlarmReceiver" android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
@@ -42,7 +45,7 @@
         </receiver>
         <service android:name=".UpdateDownloadService" android:exported="false"
             android:foregroundServiceType="dataSync"/>
-        <service android:name=".RingService" android:exported="false"
+        <service android:directBootAware="true" android:name=".RingService" android:exported="false"
             android:foregroundServiceType="mediaPlayback"/>
     </application>
 </manifest>

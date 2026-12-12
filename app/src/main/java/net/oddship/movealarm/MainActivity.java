@@ -219,9 +219,95 @@ public final class MainActivity extends ComponentActivity {
         return frame;
     }
 
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private TextView countdown;
+    private AlarmStore.Plan upcoming;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (draft != null || countdown == null || upcoming == null) return;
+            long remaining = upcoming.when() - System.currentTimeMillis();
+            if (remaining <= 0) {
+                countdown.setText("Alarm due");
+                timer.postDelayed(() -> {
+                    if (draft == null && !upcoming.equals(store.find(upcoming.id()))) render();
+                }, 1500);
+                return;
+            }
+            long minutes = (remaining + 59999) / 60000;
+            String duration = remaining < 60000 ? ((remaining + 999) / 1000) + "s"
+                    : (minutes >= 60 ? minutes / 60 + "h " : "") + minutes % 60 + "m";
+            countdown.setText("Next · " + dateLabel(upcoming.when()) + " · in " + duration);
+            timer.postDelayed(this, remaining < 60000 ? 1000 : remaining % 60000 + 1);
+        }
+    };
+
+    @Override protected void onPause() {
+        timer.removeCallbacksAndMessages(null);
+        super.onPause();
+    }
+
+    private String dateLabel(long time) {
+        java.time.ZonedDateTime date = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault());
+        return date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+                + " · " + timeText(date.toLocalTime());
+    }
+
+    private boolean fullScreen() {
+        return Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager.class).canUseFullScreenIntent();
+    }
+
+    private boolean audible() {
+        return getSystemService(android.media.AudioManager.class)
+                .getStreamVolume(android.media.AudioManager.STREAM_ALARM) > 0;
+    }
+
+    private void readiness(AlarmStore.Plan plan) {
+        boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        String checks = (store.canSchedule() ? "✓" : "Allow") + "  Exact alarms\n"
+                + (notificationsAllowed() ? "✓" : "Allow") + "  Ringing notifications\n"
+                + (fullScreen() ? "✓" : "Review") + "  Lock-screen alerts\n"
+                + (audible() ? "✓  Alarm volume above zero" : "Alarm volume is zero") + "\n"
+                + (camera ? "✓  Camera permission" : "Camera permission needed for movement") + "\n"
+                + (store.prefs.getBoolean("tried." + plan.exercise(), false) ? "✓  Practised " : "Try ")
+                + plan.exercise().title + "\n\nTest uses " + plan.exercise().title
+                + " and the selected sound. Lock your phone after starting.";
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Alarm check")
+                .setMessage(checks).setNegativeButton("Close", null);
+        if (!store.canSchedule() || !notificationsAllowed()) {
+            dialog.setPositiveButton("Review permissions", (d, i) -> {
+                if (!store.canSchedule()) exactSettings.launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri()));
+                else openNotificationSettings();
+            });
+        } else if (store.active() == null && store.find(AlarmStore.TEST) == null) {
+            dialog.setPositiveButton("Test in 30s", (d, i) -> {
+                if (store.test(plan)) { toast("Test in 30 seconds · Lock your phone"); render(); }
+                else toast("Couldn’t schedule test");
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 34 && !fullScreen()) {
+            dialog.setNeutralButton("Lock screen", (d, i) -> startActivity(
+                    new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, appUri())));
+        } else if (!audible()) {
+            dialog.setNeutralButton("Volume", (d, i) -> startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+        } else if (!camera) {
+            dialog.setNeutralButton("Camera", (d, i) -> startActivity(
+                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri())));
+        }
+        dialog.show();
+    }
+
     private void showAlarms() {
         List<AlarmStore.Plan> alarms = store.plans();
         AlarmStore.Ringing ringing = store.active();
+        timer.removeCallbacksAndMessages(null);
+        upcoming = null;
+        AlarmStore.Plan check = null;
+        for (AlarmStore.Plan plan : alarms) {
+            if (plan.when() > 0 && (upcoming == null || plan.when() < upcoming.when())) upcoming = plan;
+            if (!AlarmStore.TEST.equals(plan.id()) && (check == null || (plan.when() > 0 &&
+                    (check.when() == 0 || plan.when() < check.when())))) check = plan;
+        }
+        AlarmStore.Plan target = check == null ? AlarmStore.Plan.draft() : check;
         boolean showAdd = !alarms.isEmpty() || ringing != null;
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -237,6 +323,17 @@ public final class MainActivity extends ComponentActivity {
         }
         layout.addView(header, -1, -2);
         Ui.space(layout, 12);
+        if (upcoming != null) {
+            countdown = Ui.text(this, "", 19, Ui.ACCENT);
+            layout.addView(countdown);
+            tick.run();
+            Ui.space(layout, 12);
+        }
+        for (long missed : store.missedTimes()) {
+            Button notice = quietButton("Missed · " + dateLabel(missed) + " · Dismiss");
+            notice.setOnClickListener(v -> { store.acknowledge(missed); render(); });
+            layout.addView(notice);
+        }
         if (!showAdd) showEmptyAlarms();
 
         if (ringing != null) {
@@ -248,6 +345,14 @@ public final class MainActivity extends ComponentActivity {
 
         boolean enabled = false;
         for (AlarmStore.Plan alarm : alarms) {
+            if (AlarmStore.TEST.equals(alarm.id())) {
+                if (alarm.when() > 0) {
+                    Button cancel = quietButton("Cancel test alarm");
+                    cancel.setOnClickListener(v -> { store.delete(alarm); render(); });
+                    layout.addView(cancel);
+                }
+                continue;
+            }
             enabled |= alarm.when() != 0;
             showAlarm(alarm);
             Ui.space(layout, 10);
@@ -263,6 +368,13 @@ public final class MainActivity extends ComponentActivity {
         }
         if (ringing == null) {
             Ui.space(layout, 16);
+            Button health = quietButton(!audible() ? "Alarm muted · Check setup" :
+                    !fullScreen() ? "Review lock-screen alerts" : "Check setup & test alarm");
+            health.setOnClickListener(v -> readiness(target));
+            layout.addView(health);
+            Button routine = quietButton("7-minute morning routine");
+            routine.setOnClickListener(v -> startActivity(new Intent(this, RoutineActivity.class)));
+            layout.addView(routine);
             Button checkUpdates = quietButton("Check for updates");
             checkUpdates.setOnClickListener(v -> updates.check(true));
             layout.addView(checkUpdates);
@@ -356,6 +468,16 @@ public final class MainActivity extends ComponentActivity {
         });
         row.addView(toggle);
         layout.addView(row, -1, -2);
+        if (alarm.repeats() && alarm.when() > 0) {
+            boolean undo = store.skipping(alarm);
+            Button skip = quietButton(undo ? "Undo skip" : "Skip next");
+            skip.setContentDescription(skip.getText() + " · " + dateLabel(alarm.when()));
+            skip.setOnClickListener(v -> {
+                if (!store.skip(alarm, undo)) toast("Schedule changed. Check this alarm.");
+                render();
+            });
+            layout.addView(skip);
+        }
     }
 
     private void showEditor(LinearLayout page, boolean existing) {
@@ -845,6 +967,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (!store.save(pending, true)) { abandonPermission(); return; }
+        if (!audible()) toast("Alarm volume is zero. Check sound settings.");
         pending = null;
         leaveEditor();
         if (Build.VERSION.SDK_INT >= 34 && !store.prefs.getBoolean("askedFullscreen", false)

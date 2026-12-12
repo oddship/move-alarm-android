@@ -140,15 +140,51 @@ final class AlarmStore {
     final Context context;
     private final AlarmManager manager;
     final SharedPreferences prefs;
+    private final SharedPreferences schedule;
+    static final String TEST = "test-30s";
+
+    static boolean unlocked(Context context) {
+        return context.getSystemService(android.os.UserManager.class).isUserUnlocked();
+    }
+
+    // Only timing, challenge parameters and vibration are needed before first unlock.
+    private Plan minimal(Plan plan) {
+        return plan.withDetails("", "").withAudio("", "");
+    }
+
+    private Plan details(Plan plan) {
+        if (!unlocked(context)) return plan;
+        String raw = prefs.getString("details." + plan.id(), null);
+        if (raw == null) return plan;
+        try {
+            Plan saved = Plan.read(new JSONObject(raw));
+            return plan.withDetails(saved.name(), saved.description()).withAudio(saved.audio(), saved.audioName());
+        } catch (JSONException invalid) { return plan; }
+    }
+
 
     AlarmStore(Context context) {
         this.context = context;
         manager = context.getSystemService(AlarmManager.class);
-        prefs = context.getSharedPreferences("alarm", Context.MODE_PRIVATE);
+        schedule = context.createDeviceProtectedStorageContext().getSharedPreferences("schedule", Context.MODE_PRIVATE);
+        prefs = unlocked(context) ? context.getSharedPreferences("alarm", Context.MODE_PRIVATE) : schedule;
     }
 
     void migrate() {
-        if (prefs.contains(ALARMS)) return;
+        if (schedule.contains(ALARMS) || !unlocked(context)) return;
+        if (prefs.contains(ALARMS)) {
+            List<Plan> migrated = new ArrayList<>();
+            try {
+                JSONArray rows = new JSONArray(prefs.getString(ALARMS, "[]"));
+                for (int i = 0; i < rows.length(); i++) migrated.add(Plan.read(rows.getJSONObject(i)));
+            } catch (JSONException invalid) {
+                android.util.Log.w("MoveAlarm", "Cannot migrate schedules", invalid);
+                return;
+            }
+            writePlans(migrated);
+            prefs.edit().remove(ALARMS).remove(QUEUE).apply();
+            return;
+        }
         long previous = prefs.getLong(WHEN, 0);
         List<Plan> plans = new ArrayList<>();
         if (prefs.contains("hour")) {
@@ -175,7 +211,7 @@ final class AlarmStore {
         List<Plan> result = new ArrayList<>();
         JSONArray array = array(ALARMS);
         for (int i = 0; i < array.length(); i++) {
-            try { result.add(Plan.read(array.getJSONObject(i))); }
+            try { result.add(details(Plan.read(array.getJSONObject(i)))); }
             catch (JSONException malformed) { android.util.Log.w("MoveAlarm", "Invalid alarm row", malformed); }
         }
         result.sort(Comparator.comparingInt(plan -> plan.hour() * 60 + plan.minute()));
@@ -192,9 +228,36 @@ final class AlarmStore {
     }
 
     boolean save(Plan draft, boolean enabled) {
-        Plan previous = find(draft.id());
-        Plan next = draft.withTime(enabled ? draft.nextTime() : 0);
-        if (enabled && !register(next)) return false;
+        boolean saved = replace(draft.withTime(enabled ? draft.nextTime() : 0));
+        if (saved) schedule.edit().remove("skip." + draft.id()).commit();
+        return saved;
+    }
+
+    boolean skip(Plan plan, boolean undo) {
+        Plan current = find(plan.id());
+        if (current == null || current.when() != plan.when() || !current.repeats()
+                || current.when() <= System.currentTimeMillis()) return false;
+        long target = undo ? current.nextTime() : current.nextTime(java.time.Instant.ofEpochMilli(current.when())
+                .atZone(java.time.ZoneId.systemDefault()));
+        if (!replace(current.withTime(target))) return false;
+        schedule.edit().putLong("skip." + current.id(), undo ? 0 : current.when()).commit();
+        return true;
+    }
+
+    boolean skipping(Plan plan) {
+        return schedule.getLong("skip." + plan.id(), 0) > System.currentTimeMillis();
+    }
+
+    boolean test(Plan source) {
+        long when = System.currentTimeMillis() + 30_000;
+        LocalTime time = java.time.Instant.ofEpochMilli(when).atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+        return replace(new Plan(TEST, time.getHour(), time.getMinute(), source.exercise(), source.goal(),
+                0, when, source.audio(), source.audioName(), "Test alarm", "", source.vibrate()));
+    }
+
+    private boolean replace(Plan next) {
+        Plan previous = find(next.id());
+        if (next.when() != 0 && !register(next)) return false;
         update(next);
         if (previous != null && previous.when() != next.when()) cancel(previous);
         return true;
@@ -207,17 +270,35 @@ final class AlarmStore {
         plans.removeIf(item -> item.id().equals(plan.id()));
         writePlans(plans);
         cancel(current);
+        schedule.edit().remove("skip." + plan.id()).apply();
+        if (unlocked(context)) prefs.edit().remove("details." + plan.id()).apply();
     }
 
     void restore(boolean timeChanged, boolean afterBoot) {
-        if (afterBoot) prefs.edit().remove(QUEUE).commit();
+        if (afterBoot) {
+            for (Ringing old : rings()) missed(old.plan());
+            schedule.edit().remove(QUEUE).commit();
+        }
         long now = System.currentTimeMillis();
         for (Plan plan : plans()) {
             if (plan.when() == 0) continue;
+            if (TEST.equals(plan.id())) {
+                if (afterBoot || plan.when() <= now) delete(plan);
+                else register(plan);
+                continue;
+            }
+            if (plan.when() <= now) missed(plan);
             if (!plan.repeats() && plan.when() <= now) {
                 save(plan, false);
             } else if (timeChanged || plan.when() <= now) {
-                if (canSchedule()) save(plan, true);
+                if (canSchedule()) {
+                    if (skipping(plan)) {
+                        long first = plan.nextTime();
+                        replace(plan.withTime(plan.nextTime(java.time.Instant.ofEpochMilli(first)
+                                .atZone(java.time.ZoneId.systemDefault()))));
+                        schedule.edit().putLong("skip." + plan.id(), first).commit();
+                    } else save(plan, true);
+                }
             } else {
                 register(plan);
             }
@@ -227,17 +308,33 @@ final class AlarmStore {
     boolean fire(String id, long when) {
         Plan current = find(id);
         if (current == null || when == 0 || current.when() != when) return false;
-        if (!current.repeats() || !save(current, true)) save(current, false);
+        if (TEST.equals(id)) { update(current.withTime(0)); }
+        else if (!current.repeats() || !save(current, true)) save(current, false);
 
         List<Ringing> queue = rings();
         long now = System.currentTimeMillis();
-        long token = Math.max(now, prefs.getLong("lastToken", 0) + 1);
+        long token = Math.max(now, schedule.getLong("lastToken", 0) + 1);
         Ringing ringing = new Ringing(token, 0, -1, current);
         queue.add(queue.isEmpty() ? ringing.start() : ringing);
-        prefs.edit().putLong("lastToken", token).commit();
+        schedule.edit().putLong("lastToken", token).commit();
         writeRings(queue);
         return true;
     }
+
+    void missed(Plan plan) {
+        if (!TEST.equals(plan.id())) schedule.edit().putLong("missed." + plan.when(), plan.when()).commit();
+    }
+
+    List<Long> missedTimes() {
+        List<Long> times = new ArrayList<>();
+        for (String key : schedule.getAll().keySet()) {
+            if (key.startsWith("missed.")) times.add(schedule.getLong(key, 0));
+        }
+        times.sort(Comparator.reverseOrder());
+        return times;
+    }
+
+    void acknowledge(long time) { schedule.edit().remove("missed." + time).apply(); }
 
     Ringing active() {
         List<Ringing> queue = rings();
@@ -248,7 +345,8 @@ final class AlarmStore {
         List<Ringing> queue = rings();
         if (queue.isEmpty()) return null;
         if (queue.get(0).token() != token) return queue.get(0);
-        queue.remove(0);
+        Ringing finished = queue.remove(0);
+        if (TEST.equals(finished.plan().id())) delete(finished.plan());
         if (!queue.isEmpty()) {
             queue.set(0, queue.get(0).start());
         }
@@ -260,14 +358,15 @@ final class AlarmStore {
         List<Ringing> result = new ArrayList<>();
         JSONArray array = array(QUEUE);
         for (int i = 0; i < array.length(); i++) {
-            try { result.add(Ringing.read(array.getJSONObject(i))); }
+            try { Ringing row = Ringing.read(array.getJSONObject(i));
+                result.add(new Ringing(row.token(), row.started(), row.elapsedStart(), details(row.plan()))); }
             catch (JSONException malformed) { android.util.Log.w("MoveAlarm", "Invalid alarm session", malformed); }
         }
         return result;
     }
 
     private JSONArray array(String key) {
-        try { return new JSONArray(prefs.getString(key, "[]")); }
+        try { return new JSONArray(schedule.getString(key, "[]")); }
         catch (JSONException malformed) { return new JSONArray(); }
     }
 
@@ -280,16 +379,24 @@ final class AlarmStore {
 
     private void writePlans(List<Plan> plans) {
         JSONArray data = new JSONArray();
-        try { for (Plan plan : plans) data.put(plan.json()); }
+        try {
+            SharedPreferences.Editor privateData = unlocked(context) ? prefs.edit() : null;
+            for (Plan plan : plans) {
+                data.put(minimal(plan).json());
+                if (privateData != null) privateData.putString("details." + plan.id(), plan.json().toString());
+            }
+            if (privateData != null) privateData.commit();
+        }
         catch (JSONException impossible) { throw new IllegalStateException(impossible); }
-        prefs.edit().putString(ALARMS, data.toString()).commit();
+        schedule.edit().putString(ALARMS, data.toString()).commit();
     }
 
     private void writeRings(List<Ringing> queue) {
         JSONArray data = new JSONArray();
-        try { for (Ringing ringing : queue) data.put(ringing.json()); }
+        try { for (Ringing ringing : queue) data.put(
+                new Ringing(ringing.token(), ringing.started(), ringing.elapsedStart(), minimal(ringing.plan())).json()); }
         catch (JSONException impossible) { throw new IllegalStateException(impossible); }
-        prefs.edit().putString(QUEUE, data.toString()).commit();
+        schedule.edit().putString(QUEUE, data.toString()).commit();
     }
 
     private boolean register(Plan plan) {

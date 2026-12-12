@@ -71,6 +71,8 @@ public final class ChallengeActivity extends ComponentActivity {
     private boolean canSwitchCamera;
     private LinearLayout cameraControls;
     private Button zoomToggle;
+    private boolean offerRoutine;
+    private String cameraKey(String key) { return key + "." + exercise.name(); }
     private Button lensToggle;
     private Camera camera;
     private long session;
@@ -117,14 +119,15 @@ public final class ChallengeActivity extends ComponentActivity {
         session = intent.getLongExtra(AlarmStore.SESSION, 0);
         boolean restored = state != null && state.getLong("session") == session;
         boolean valid = practice || isRinging();
+        offerRoutine = restored && state.getBoolean("offerRoutine");
         completed = restored && state.getBoolean("completed");
         AlarmStore.Ringing ringing = store.active();
         AlarmStore.Plan plan = ringing != null && ringing.token() == session ? ringing.plan() : AlarmStore.Plan.draft();
         exercise = practice ? Exercise.parse(intent.getStringExtra(AlarmStore.EXERCISE)) : plan.exercise();
         goal = practice ? intent.getIntExtra(AlarmStore.GOAL, exercise.defaultGoal) : plan.goal();
         showPose = store.prefs.getBoolean("showPose", true);
-        wideFrame = store.prefs.getBoolean("wideFrame", false);
-        rearCamera = store.prefs.getBoolean("rearCamera", false);
+        wideFrame = store.prefs.getBoolean(cameraKey("wideFrame"), store.prefs.getBoolean("wideFrame", false));
+        rearCamera = store.prefs.getBoolean(cameraKey("rearCamera"), store.prefs.getBoolean("rearCamera", false));
         imageTransform.setUsingRotationDegrees(true);
         goal = Math.max(1, Math.min(goal, exercise.maxGoal()));
         int progress = restored ? state.getInt("progress") : 0;
@@ -171,6 +174,7 @@ public final class ChallengeActivity extends ComponentActivity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putLong("session", session);
         state.putBoolean("completed", completed);
+        state.putBoolean("offerRoutine", offerRoutine);
         state.putBoolean("cameraStarted", cameraStarted);
         state.putBoolean("frontExample", showFrontExample);
         state.putInt("progress", counter.savedProgress());
@@ -363,7 +367,7 @@ public final class ChallengeActivity extends ComponentActivity {
     private void changeCameraView(boolean wide, boolean rear) {
         wideFrame = wide;
         rearCamera = rear;
-        store.prefs.edit().putBoolean("wideFrame", wide).putBoolean("rearCamera", rear).apply();
+        store.prefs.edit().putBoolean(cameraKey("wideFrame"), wide).putBoolean(cameraKey("rearCamera"), rear).apply();
         counter.pauseTracking();
         closeCamera();
         updatePreviewScale();
@@ -371,14 +375,17 @@ public final class ChallengeActivity extends ComponentActivity {
     }
 
     private void updateCameraControls(ZoomState zoom) {
-        String text = "Wide frame";
+        boolean supported = zoom != null && zoom.getMinZoomRatio() < .99f;
+        zoomToggle.setVisibility(supported ? View.VISIBLE : View.GONE);
+        String text = "1×";
         if (wideFrame && zoom != null && zoom.getZoomRatio() < 0.99f) {
             NumberFormat format = NumberFormat.getNumberInstance(Locale.getDefault());
             format.setMaximumFractionDigits(2);
-            text += " · " + format.format(zoom.getZoomRatio()) + "×";
+            text = format.format(zoom.getZoomRatio()) + "×";
         }
+        if (supported && !wideFrame) text += " → " + Math.round(zoom.getMinZoomRatio() * 100) / 100f + "×";
         zoomToggle.setText(text);
-        zoomToggle.setSelected(wideFrame);
+        zoomToggle.setSelected(supported && wideFrame);
         zoomToggle.setContentDescription(text + (wideFrame ? ", on" : ", off"));
         Ui.style(zoomToggle, wideFrame);
         lensToggle.setText(rearCamera ? "Rear camera" : "Front camera");
@@ -494,7 +501,12 @@ public final class ChallengeActivity extends ComponentActivity {
             updateScore(result.count());
             message(result.cue());
             if (result.count() >= goal) {
-                if (!practice && isRinging()) dismissAlarm();
+                if (practice) store.prefs.edit().putBoolean("tried." + exercise, true).apply();
+                if (!practice && isRinging()) {
+                    AlarmStore.Ringing active = store.active();
+                    dismissAlarm();
+                    offerRoutine = active != null && !AlarmStore.TEST.equals(active.plan().id()) && store.active() == null;
+                }
                 showStopped("Challenge complete");
             }
         });
@@ -558,6 +570,14 @@ public final class ChallengeActivity extends ComponentActivity {
         previewView.setVisibility(android.view.View.INVISIBLE);
         practiceGuide.setVisibility(View.INVISIBLE);
         poseToggle.setVisibility(View.GONE);
+        if (offerRoutine && store.active() == null) {
+            start.setText("Start 7-minute routine");
+            start.setVisibility(View.VISIBLE);
+            start.setOnClickListener(v -> {
+                if (store.active() == null) startActivity(new Intent(this, RoutineActivity.class));
+                finish();
+            });
+        }
         leave.setText(!practice && store.active() != null ? "Next alarm" : "Back to alarms");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }

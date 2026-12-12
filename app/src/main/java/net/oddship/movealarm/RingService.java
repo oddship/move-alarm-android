@@ -36,7 +36,7 @@ public final class RingService extends Service {
     }
 
     static Intent challenge(Context context, long token) {
-        return new Intent(context, ChallengeActivity.class)
+        return new Intent(context, AlarmStore.unlocked(context) ? ChallengeActivity.class : BootAlarmActivity.class)
                 .putExtra(AlarmStore.SESSION, token).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                         | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     }
@@ -57,6 +57,7 @@ public final class RingService extends Service {
     private void refresh(AlarmStore store) {
         AlarmStore.Ringing ringing = store.active();
         if (ringing != null && ringing.ageMillis() >= RING_LIMIT) {
+            store.missed(ringing.plan());
             ringing = store.finish(ringing.token());
         }
         if (ringing == null) {
@@ -82,7 +83,15 @@ public final class RingService extends Service {
         startForeground(NOTIFICATION_ID, notification);
         if (timeout != null) handler.removeCallbacks(timeout);
         long remaining = Math.max(1, RING_LIMIT - ringing.ageMillis());
-        timeout = () -> { store.finish(token); refresh(store); };
+        AlarmStore.Plan running = ringing.plan();
+        timeout = () -> {
+            AlarmStore.Ringing active = store.active();
+            if (active != null && active.token() == token) {
+                store.missed(running);
+                store.finish(token);
+            }
+            refresh(store);
+        };
         handler.postDelayed(timeout, remaining);
         startVibration(ringing.plan().vibrate());
         startAudio(ringing.plan().audio(), token);
@@ -112,9 +121,9 @@ public final class RingService extends Service {
 
     private void startAudio(String audioUri, long token) {
         releasePlayer();
-        if (audioUri.isEmpty() || !audioUri.equals(phoneAlarmTone())) startBuiltIn();
+        if (audioUri.isEmpty()) startBuiltIn();
         if (audioUri.isEmpty()) return;
-        // Give the system tone a chance to start before using the built-in fallback.
+        // Give the selected tone a chance to start before using the built-in fallback.
         handler.postDelayed(() -> {
             if (session == token && player == null) startBuiltIn();
         }, 2000);
