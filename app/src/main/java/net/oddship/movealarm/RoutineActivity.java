@@ -11,7 +11,7 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -19,7 +19,8 @@ public final class RoutineActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView stage, title, seconds, cue, next;
     private Button pause, skip;
-    private ProgressBar progress;
+    private MorningViews.Dial dial;
+    private FrameLayout dialFrame;
     private long elapsed, started, lastEnd;
     private boolean running, skipped, finished;
     private int[] order = MorningRoutine.DEFAULT;
@@ -42,23 +43,34 @@ public final class RoutineActivity extends Activity {
         page.setPadding(pad, pad * 2, pad, pad * 2);
         page.setGravity(Gravity.CENTER);
         scroll.addView(page);
-        stage = label(page, 16, Ui.ACCENT);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax((int) MorningRoutine.TOTAL);
-        page.addView(progress, -1, -2);
-        Ui.space(page, 22);
-        title = label(page, 32, Ui.WHITE);
+        stage = label(page, 15, MorningViews.GOLD);
+        stage.setLetterSpacing(.08f);
+        Ui.space(page, 14);
+        title = label(page, 34, Ui.WHITE);
         title.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Ui.heading(title);
-        seconds = label(page, 76, Ui.ACCENT);
-        cue = label(page, 20, Ui.WHITE);
-        Ui.space(page, 20);
-        next = label(page, 17, Ui.MUTED);
+        Ui.space(page, 12);
+        dialFrame = new FrameLayout(this);
+        dial = new MorningViews.Dial(this);
+        dialFrame.addView(dial, -1, -1);
+        seconds = Ui.text(this, "", 66, Ui.WHITE);
+        seconds.setGravity(Gravity.CENTER);
+        seconds.setAutoSizeTextTypeUniformWithConfiguration(20, 66, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        seconds.setMaxLines(1);
+        int size = Ui.dp(this, Math.min(236, getResources().getConfiguration().screenWidthDp - 56));
+        dialFrame.addView(seconds, new FrameLayout.LayoutParams(size * 2 / 3, size / 2, Gravity.CENTER));
+        page.addView(dialFrame, size, size);
         Ui.space(page, 24);
+        cue = label(page, 20, Ui.WHITE);
+        Ui.space(page, 8);
+        next = label(page, 16, Ui.MUTED);
+        Ui.space(page, 26);
+        LinearLayout actions = new LinearLayout(this);
+        page.addView(actions);
         pause = Ui.button(this, "Pause", true);
         pause.setOnClickListener(v -> { if (running) freeze(); else resumeClock(); });
-        page.addView(pause, -1, -2);
-        Ui.space(page, 8);
+        actions.addView(pause, new LinearLayout.LayoutParams(0, -2, 1));
+        actions.addView(new android.view.View(this), Ui.dp(this, 10), 1);
         skip = Ui.button(this, "Skip interval", false);
         skip.setOnClickListener(v -> {
             MorningRoutine.Phase phase = MorningRoutine.at(position());
@@ -67,9 +79,11 @@ public final class RoutineActivity extends Activity {
             started = SystemClock.elapsedRealtime();
             draw();
         });
-        page.addView(skip, -1, -2);
+        actions.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
         Ui.space(page, 8);
         Button stop = Ui.button(this, "Finish", false);
+        stop.setBackground(Ui.ripple(this));
+        stop.setTextColor(Ui.MUTED);
         stop.setOnClickListener(v -> finish());
         page.addView(stop, -1, -2);
         setContentView(scroll);
@@ -112,7 +126,7 @@ public final class RoutineActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         long time = position();
         MorningRoutine.Phase phase = MorningRoutine.at(time);
-        progress.setProgress((int) Math.min(time, MorningRoutine.TOTAL));
+
         if (phase == null) {
             elapsed = MorningRoutine.TOTAL;
             if (!finished && !skipped) new Habits(this).complete("routine");
@@ -121,7 +135,7 @@ public final class RoutineActivity extends Activity {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             stage.setText("Morning routine");
             title.setText("All done");
-            seconds.setText("");
+            dialFrame.setVisibility(android.view.View.GONE);
             cue.setText("Enjoy your morning.");
             next.setText("");
             pause.setVisibility(android.view.View.GONE);
@@ -136,6 +150,7 @@ public final class RoutineActivity extends Activity {
         stage.setText((running ? "Morning routine" : "Paused") + " · " + (i + 1) + " of " + order.length);
         String heading = phase.resting() ? "Rest" : move.title();
         if (!heading.contentEquals(title.getText())) title.setText(heading);
+        dial.update((phase.end() - time) / (phase.resting() ? 15000f : 45000f), phase.resting());
         seconds.setText(phase.remaining() + "s");
         cue.setText(phase.resting() ? "Take a breath." : move.cue());
         next.setText(i + 1 < order.length ? "Up next · " + MorningRoutine.MOVES[order[i + 1]].title()

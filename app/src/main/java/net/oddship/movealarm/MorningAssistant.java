@@ -24,13 +24,31 @@ final class MorningAssistant {
     }
 
     void menu(Consumer<AlarmStore.Plan> review) {
-        new AlertDialog.Builder(screen).setTitle("On-device assistant")
-                .setItems(new String[]{"Describe an alarm", "Personalise a routine", "Morning briefing"},
-                        (dialog, which) -> {
-                            if (which == 0) alarm(review);
-                            if (which == 1) routine();
-                            if (which == 2) briefing();
-                        }).setNegativeButton("Close", null).show();
+        android.widget.LinearLayout page = MorningViews.panel(screen, 16);
+        android.widget.TextView title = Ui.text(screen, "On-device assistant", 24, Ui.WHITE);
+        Ui.heading(title);
+        int inset = Ui.dp(screen, 14);
+        title.setPadding(inset, inset, inset, 0);
+        page.addView(title);
+        Ui.space(page, 12);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(screen);
+        scroll.addView(page);
+        AlertDialog dialog = new AlertDialog.Builder(screen).setView(scroll).create();
+        page.addView(MorningViews.link(screen, "Describe an alarm", "Review the time and days before saving.",
+                () -> { dialog.dismiss(); alarm(review); }));
+        page.addView(MorningViews.link(screen, "Personalise a routine", "Choose movements for your morning.",
+                () -> { dialog.dismiss(); routine(); }));
+        page.addView(MorningViews.link(screen, "Morning briefing", "Summarise your notes on this phone.",
+                () -> { dialog.dismiss(); briefing(); }));
+        android.widget.Button close = Ui.button(screen, "Close", false);
+        close.setOnClickListener(v -> dialog.dismiss());
+        page.addView(close);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            dialog.getWindow().setGravity(android.view.Gravity.BOTTOM);
+            dialog.getWindow().setLayout(-1, -2);
+        }
     }
 
     private void input(String title, String message, String hint, Consumer<String> submit) {

@@ -61,7 +61,7 @@ public final class MainActivity extends ComponentActivity {
     private AlarmStore store;
     private UpdateFlow updates;
     private final MorningAssistant assistant = new MorningAssistant(this);
-    private Button assistantButton;
+    private View assistantButton;
     private boolean available;
     private AlarmStore.Plan draft;
     private AlarmStore.Plan pending;
@@ -250,7 +250,7 @@ public final class MainActivity extends ComponentActivity {
             long minutes = (remaining + 59999) / 60000;
             String duration = remaining < 60000 ? ((remaining + 999) / 1000) + "s"
                     : (minutes >= 60 ? minutes / 60 + "h " : "") + minutes % 60 + "m";
-            countdown.setText("Next · " + dateLabel(upcoming.when()) + " · in " + duration);
+            countdown.setText("Next alarm in " + duration);
             timer.postDelayed(this, remaining < 60000 ? 1000 : remaining % 60000 + 1);
         }
     };
@@ -323,6 +323,7 @@ public final class MainActivity extends ComponentActivity {
         }
         AlarmStore.Plan target = check == null ? AlarmStore.Plan.draft() : check;
         boolean showAdd = !alarms.isEmpty() || ringing != null;
+        Ui.space(layout, 10);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand = Ui.text(this, "Move Alarm", 30, Ui.WHITE);
@@ -335,11 +336,29 @@ public final class MainActivity extends ComponentActivity {
             add.setOnClickListener(v -> startAlarm(null));
             header.addView(add, -2, -2);
         }
+        Button more = quietButton("⋮");
+        more.setTextSize(25);
+        more.setTextColor(Ui.WHITE);
+        more.setContentDescription("Alarm setup and updates");
+        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Move Alarm")
+                .setItems(new String[]{"Check setup & test alarm", "Check for updates"}, (d, i) -> {
+                    if (i == 0) readiness(target); else updates.check(true);
+                }).show());
+        header.addView(more, Ui.dp(this, 42), -2);
         layout.addView(header, -1, -2);
-        Ui.space(layout, 12);
+        Ui.space(layout, 18);
         if (upcoming != null) {
-            countdown = Ui.text(this, "", 19, Ui.ACCENT);
-            layout.addView(countdown);
+            LinearLayout dawn = new LinearLayout(this);
+            dawn.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout schedule = Ui.column(this);
+            countdown = Ui.text(this, "", 20, MorningViews.GOLD);
+            Ui.heading(countdown);
+            schedule.addView(countdown);
+            Ui.space(schedule, 6);
+            schedule.addView(Ui.text(this, dateLabel(upcoming.when()), 16, Ui.MUTED));
+            dawn.addView(schedule, new LinearLayout.LayoutParams(0, -2, 1));
+            dawn.addView(new MorningViews.Sunrise(this), Ui.dp(this, 98), Ui.dp(this, 82));
+            layout.addView(dawn);
             tick.run();
             Ui.space(layout, 12);
         }
@@ -382,27 +401,52 @@ public final class MainActivity extends ComponentActivity {
         }
         if (ringing == null) {
             Ui.space(layout, 16);
+            layout.addView(MorningViews.caption(this, "MORNING"));
+            Ui.space(layout, 10);
+            LinearLayout movement = MorningViews.panel(this, 2);
+            movement.addView(MorningViews.link(this, "Morning routine", "7 minutes  ·  7 standing movements",
+                    () -> startActivity(new Intent(this, RoutineActivity.class))));
+            divider(movement);
+            Habits habits = new Habits(this);
+            LinearLayout history = MorningViews.link(this, "Movement history", "View your activity and streaks",
+                    () -> startActivity(new Intent(this, HabitActivity.class)));
+            LinearLayout week = new LinearLayout(this);
+            java.time.LocalDate today = java.time.LocalDate.now();
+            for (int i = 6; i >= 0; i--) {
+                java.time.LocalDate day = today.minusDays(i);
+                TextView dot = Ui.text(this, day.getDayOfWeek().getDisplayName(TextStyle.NARROW,
+                        Locale.getDefault()), 14, Ui.MUTED);
+                int n = habits.total(day);
+                dot.setGravity(Gravity.CENTER);
+                dot.setContentDescription(day + " · " + habits.summary(day));
+                if (n > 0) dot.setTextColor(Ui.BG);
+                dot.setBackground(new android.graphics.drawable.InsetDrawable(Ui.surface(this,
+                        n > 0 ? MorningViews.GOLD : 0xff382f29,
+                        i == 0 ? MorningViews.GOLD : Color.TRANSPARENT, 14), Ui.dp(this, 3)));
+                week.addView(dot, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
+            }
+            LinearLayout historyBlock = Ui.column(this);
+            historyBlock.addView(history);
+            week.setOnClickListener(v -> history.performClick());
+            week.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));
+            historyBlock.addView(week);
+            movement.addView(historyBlock);
+            layout.addView(movement);
+            assistantButton = MorningViews.link(this, "On-device assistant", "Alarms, routines and briefings",
+                    () -> assistant.menu(plan -> {
+                        draft = plan;
+                        setupStep = null;
+                        render();
+                    }));
+            assistantButton.setVisibility(available ? View.VISIBLE : View.GONE);
+            layout.addView(assistantButton);
+            Ui.space(layout, 10);
             Button health = quietButton(!audible() ? "Alarm muted · Check setup" :
                     !fullScreen() ? "Review lock-screen alerts" : "Check setup & test alarm");
+            health.setTextSize(15);
+            if (audible() && fullScreen()) health.setTextColor(Ui.MUTED);
             health.setOnClickListener(v -> readiness(target));
             layout.addView(health);
-            Button routine = quietButton("7-minute morning routine");
-            routine.setOnClickListener(v -> startActivity(new Intent(this, RoutineActivity.class)));
-            layout.addView(routine);
-            Button history = quietButton("Movement history");
-            history.setOnClickListener(v -> startActivity(new Intent(this, HabitActivity.class)));
-            layout.addView(history);
-            assistantButton = quietButton("On-device assistant");
-            assistantButton.setVisibility(available ? View.VISIBLE : View.GONE);
-            assistantButton.setOnClickListener(v -> assistant.menu(plan -> {
-                draft = plan;
-                setupStep = null;
-                render();
-            }));
-            layout.addView(assistantButton);
-            Button checkUpdates = quietButton("Check for updates");
-            checkUpdates.setOnClickListener(v -> updates.check(true));
-            layout.addView(checkUpdates);
         }
     }
 
@@ -451,34 +495,30 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showAlarm(AlarmStore.Plan alarm) {
+        LinearLayout card = MorningViews.panel(this, 3);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int padding = Ui.dp(this, 14);
+        int padding = Ui.dp(this, 16);
         row.setPadding(padding, padding, padding, padding);
-        row.setBackground(Ui.surface(this, Ui.PANEL, Ui.BORDER, 20));
-
         LinearLayout details = Ui.column(this);
         details.setMinimumHeight(Ui.dp(this, 72));
         details.setGravity(Gravity.CENTER_VERTICAL);
         details.setFocusable(true);
         details.setOnClickListener(v -> { draft = alarm; render(); });
         TextView time = Ui.text(this, clockFace(LocalTime.of(alarm.hour(), alarm.minute())),
-                44, alarm.when() == 0 ? Ui.MUTED : Ui.ACCENT);
+                52, alarm.when() == 0 ? Ui.MUTED : Ui.WHITE);
         Ui.heading(time);
         details.addView(time);
         Ui.space(details, 5);
         if (!alarm.name().isEmpty()) {
-            TextView name = Ui.text(this, alarm.name(), 21, Ui.WHITE);
+            TextView name = Ui.text(this, alarm.name(), 17, MorningViews.GOLD);
             Ui.heading(name);
             details.addView(name);
         }
         String repeat = repeatText(alarm.repeatDays());
+        Ui.space(details, 6);
         details.addView(Ui.text(this, alarm.exercise().title + " · " + alarm.goal() + " "
-                + alarm.exercise().unit, 19, Ui.WHITE));
-        String upcoming = alarm.when() > System.currentTimeMillis()
-                ? " · " + Instant.ofEpochMilli(alarm.when()).atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) : "";
-        details.addView(Ui.text(this, repeat + upcoming, 16, Ui.MUTED));
+                + alarm.exercise().unit, 17, Ui.WHITE));
         String name = alarm.name().isEmpty() ? "" : ", " + alarm.name();
         details.setContentDescription("Edit alarm " + time.getText() + name + ", " + alarm.exercise().title + ", " + repeat);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
@@ -492,7 +532,15 @@ public final class MainActivity extends ComponentActivity {
             else { store.save(alarm, false); render(); }
         });
         row.addView(toggle);
-        layout.addView(row, -1, -2);
+        card.addView(row, -1, -2);
+        divider(card);
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setMinimumHeight(Ui.dp(this, 48));
+        footer.setPadding(padding, 0, padding / 2, 0);
+        footer.addView(Ui.text(this, repeat, 15, Ui.MUTED), new LinearLayout.LayoutParams(0,-2,1));
+        card.addView(footer);
+        layout.addView(card, -1, -2);
         if (alarm.repeats() && alarm.when() > 0) {
             boolean undo = store.skipping(alarm);
             Button skip = quietButton(undo ? "Undo skip" : "Skip next");
@@ -501,7 +549,8 @@ public final class MainActivity extends ComponentActivity {
                 if (!store.skip(alarm, undo)) toast("Schedule changed. Check this alarm.");
                 render();
             });
-            layout.addView(skip);
+            skip.setTextSize(15);
+            footer.addView(skip);
         }
     }
 

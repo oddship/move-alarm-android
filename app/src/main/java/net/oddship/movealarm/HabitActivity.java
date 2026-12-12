@@ -18,7 +18,7 @@ public final class HabitActivity extends Activity {
     private static final int[] COLORS = {0xff372f29, 0xff865223, 0xffc67720, Ui.ACCENT, 0xffffd79a};
     private final DateTimeFormatter date = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault());
     private Habits habits;
-    private TextView detail;
+    private TextView detail, selectedDate;
     private LocalDate selected;
     private View selection;
     private int cell;
@@ -27,7 +27,7 @@ public final class HabitActivity extends Activity {
         super.onCreate(state);
         habits = new Habits(this);
         selected = state == null ? LocalDate.now() : LocalDate.ofEpochDay(state.getLong("day"));
-        cell = Ui.dp(this, 32);
+        cell = Ui.dp(this, 26);
     }
 
     @Override protected void onResume() {
@@ -40,23 +40,43 @@ public final class HabitActivity extends Activity {
         LinearLayout page = Ui.column(this);
         page.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 24));
         scroll.addView(page);
+        LinearLayout nav = new LinearLayout(this);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
         Button back = Ui.button(this, "‹  Alarms", false);
+        back.setTextColor(MorningViews.GOLD);
+        back.setBackground(Ui.ripple(this));
         back.setOnClickListener(v -> finish());
-        page.addView(back);
-        Ui.space(page, 22);
+        nav.addView(back);
+        nav.addView(new View(this), new LinearLayout.LayoutParams(0,1,1));
+        page.addView(nav);
+        Ui.space(page, 18);
         TextView title = Ui.text(this, "Movement history", 30, Ui.WHITE);
         Ui.heading(title);
         page.addView(title);
         HabitDays.Stats stats = HabitDays.stats(today, day -> habits.total(day) > 0);
-        Ui.space(page, 12);
-        page.addView(Ui.text(this, stats.current() + "-day streak", 26, Ui.ACCENT));
-        page.addView(Ui.text(this, stats.days() + " active days  ·  Best streak " + stats.best()
-                + "  ·  53 weeks", 16, Ui.MUTED));
-        Ui.space(page, 18);
+        Ui.space(page, 22);
+        LinearLayout metrics = new LinearLayout(this);
+        int[] numbers = {stats.current(), stats.best(), stats.days()};
+        String[] names = {"Day streak", "Best streak", "Active days"};
+        for (int i = 0; i < numbers.length; i++) {
+            LinearLayout group = Ui.column(this);
+            TextView value = Ui.text(this, String.valueOf(numbers[i]), 34, i == 0 ? MorningViews.GOLD : Ui.WHITE);
+            Ui.heading(value);
+            group.addView(value);
+            Ui.space(group, 4);
+            group.addView(Ui.text(this, names[i], 14, Ui.MUTED));
+            metrics.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        page.addView(metrics);
+        Ui.space(page, 26);
+        LinearLayout calendar = MorningViews.panel(this, 14);
+        calendar.addView(MorningViews.caption(this, "LAST 53 WEEKS"));
+        Ui.space(calendar, 15);
+        page.addView(calendar);
         LinearLayout chart = new LinearLayout(this);
         LinearLayout labels = Ui.column(this);
         labels.addView(new View(this), cell, cell);
-        for (String name : new String[]{"M","T","W","T","F","S","S"}) {
+        for (String name : new String[]{"M","","W","","F","","S"}) {
             TextView label = Ui.text(this, name, 14, Ui.MUTED);
             label.setGravity(Gravity.CENTER);
             labels.addView(label, cell, cell);
@@ -67,8 +87,9 @@ public final class HabitActivity extends Activity {
         LinearLayout grid = new LinearLayout(this);
         viewport.addView(grid);
         chart.addView(viewport, new LinearLayout.LayoutParams(0, -2, 1));
-        page.addView(chart);
-        detail = Ui.text(this, "", 19, Ui.WHITE);
+        calendar.addView(chart);
+        detail = Ui.text(this, "", 17, Ui.WHITE);
+        selectedDate = MorningViews.caption(this, "");
         selection = null;
         int target = 0;
         for (int week = 0; week <= 52; week++) {
@@ -92,9 +113,9 @@ public final class HabitActivity extends Activity {
         }
         int index = target;
         viewport.post(() -> viewport.scrollTo(index * cell - viewport.getWidth() / 2, 0));
-        Ui.space(page, 12);
+        Ui.space(calendar, 12);
         LinearLayout legend = new LinearLayout(this);
-        legend.setGravity(Gravity.CENTER_VERTICAL);
+        legend.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         legend.addView(Ui.text(this, "Less  ", 14, Ui.MUTED));
         for (int color : COLORS) {
             View sample = new View(this);
@@ -102,21 +123,28 @@ public final class HabitActivity extends Activity {
             legend.addView(sample, cell / 2, cell / 2);
         }
         legend.addView(Ui.text(this, "  More · 4+ completions", 14, Ui.MUTED));
-        page.addView(legend);
+        calendar.addView(legend);
         Ui.space(page, 24);
         detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        page.addView(selectedDate);
+        Ui.space(page, 10);
         page.addView(detail);
         Ui.space(page, 16);
-        page.addView(Ui.text(this, "One square per day. Finish a wake-up challenge or all seven movement intervals to keep your streak. Swipe for earlier weeks.", 16, Ui.MUTED));
+        page.addView(Ui.text(this, "Tap a day for details. Swipe to see earlier weeks.", 16, Ui.MUTED));
         Ui.space(page, 24);
-        Button clear = Ui.button(this, "Clear history", false);
-        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Clear movement history?")
+        Button clear = Ui.button(this, "⋮", false);
+        clear.setBackground(Ui.ripple(this));
+        clear.setTextSize(24);
+        clear.setContentDescription("History options");
+        View.OnClickListener clearListener = v -> new AlertDialog.Builder(this).setTitle("Clear movement history?")
                 .setMessage("This permanently removes your activity and streaks on this phone.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, i) -> {
                     habits.clear();
                     recreate();
-                }).show());
-        page.addView(clear);
+                }).show();
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{"Clear history"},
+                (dialog, indexToClear) -> clearListener.onClick(v)).show());
+        nav.addView(clear, Ui.dp(this, 48), -2);
         setContentView(scroll);
     }
 
@@ -131,7 +159,8 @@ public final class HabitActivity extends Activity {
         selection = square;
         selected = day;
         paint(square, day, true);
-        detail.setText(day.format(date) + "\n" + habits.summary(day));
+        selectedDate.setText(day.format(date).toUpperCase(Locale.getDefault()));
+        detail.setText(habits.summary(day));
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
