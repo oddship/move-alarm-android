@@ -18,6 +18,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      - name: Check schedules, routines, streaks and AI drafts
+        run: sh scripts/test-timing.sh
       - name: Lint and build
         shell: bash
         run: |
@@ -31,4 +33,21 @@ jobs:
             fi
             echo "Dependency server rate limited the build. Retrying in ${delay}s."
             sleep "$delay"
+          done
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Build the guides and verify demo screenshots
+        run: |
+          go install github.com/oddship/moat@v0.8.1
+          "$(go env GOPATH)/bin/moat" build docs/ _site/
+          test -s _site/demo/index.html
+          for asset in $(grep -oE '_static/screenshots/[A-Za-z0-9.-]+' docs/03-demo.md); do
+            test -s "_site/$asset"
           done

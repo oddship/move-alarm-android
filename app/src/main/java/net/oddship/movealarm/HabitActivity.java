@@ -36,8 +36,9 @@ public final class HabitActivity extends Activity {
         LocalDate first = HabitDays.first(today);
         if (selected.isBefore(first) || selected.isAfter(today)) selected = today;
         ScrollView scroll = new ScrollView(this);
-        Ui.setInsets(scroll, 18, 14);
+        Ui.setInsets(scroll, 0, 0);
         LinearLayout page = Ui.column(this);
+        page.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 24));
         scroll.addView(page);
         Button back = Ui.button(this, "‹  Alarms", false);
         back.setOnClickListener(v -> finish());
@@ -48,7 +49,7 @@ public final class HabitActivity extends Activity {
         page.addView(title);
         HabitDays.Stats stats = HabitDays.stats(today, day -> habits.total(day) > 0);
         Ui.space(page, 12);
-        page.addView(Ui.text(this, stats.current() + " day streak", 26, Ui.ACCENT));
+        page.addView(Ui.text(this, stats.current() + "-day streak", 26, Ui.ACCENT));
         page.addView(Ui.text(this, stats.days() + " active days  ·  Best streak " + stats.best()
                 + "  ·  53 weeks", 16, Ui.MUTED));
         Ui.space(page, 18);

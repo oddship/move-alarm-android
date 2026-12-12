@@ -22,6 +22,11 @@ public final class CaptureActivity extends Activity {
         String screen = getIntent().getStringExtra("screen");
         Class<?> activity = RoutineActivity.class;
         if ("assistant".equals(screen)) {
+            android.widget.LinearLayout page = Ui.column(this);
+            page.setPadding(48, 100, 48, 48);
+            page.addView(Ui.text(this, "Move Alarm", 30, Ui.WHITE));
+            page.addView(Ui.text(this, "Menu preview · simulated availability", 16, Ui.MUTED));
+            setContentView(page);
             new MorningAssistant(this).menu(plan -> {});
             return;
         }
