@@ -21,7 +21,7 @@ final class Nano {
     void probe(Runnable available) {
         close();
         try {
-            model = Generation.getClient();
+            model = Generation.INSTANCE.getClient();
             client = GenerativeModelFutures.from(model);
             request(client.checkStatus(), status -> {
                 if (status != null && status == FeatureStatus.AVAILABLE) available.run();

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$1" == build ]]; then
+  # Build a disposable debug variant with sample data. No fixture in release sources.
+  test ! -e app/src/debug
+  mkdir -p app/src/debug/java
+  trap 'rm -f app/src/debug/AndroidManifest.xml app/src/debug/java/CaptureActivity.java; rmdir app/src/debug/java app/src/debug' EXIT
+  cat >app/src/debug/AndroidManifest.xml <<'XML'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <application><activity android:name=".CaptureActivity" android:exported="true"/></application>
+</manifest>
+XML
+  cat >app/src/debug/java/CaptureActivity.java <<'JAVA'
+package net.oddship.movealarm;
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import java.time.LocalDate;
+public final class CaptureActivity extends Activity {
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        String screen = getIntent().getStringExtra("screen");
+        Class<?> activity = RoutineActivity.class;
+        if ("history".equals(screen)) {
+            android.content.SharedPreferences.Editor sample = getSharedPreferences("movement", 0).edit();
+            java.util.Random rng = new java.util.Random(7);
+            for (int i = 0; i < 110; i++) {
+                String day = LocalDate.now().minusDays(i) + "/";
+                if (i == 6 || (i > 6 && rng.nextInt(4) == 0)) continue;
+                sample.putInt(day + "JACK", 1);
+                if (i == 0 || rng.nextBoolean()) sample.putInt(day + "routine", 1);
+                if (i > 0 && rng.nextInt(4) == 0) sample.putInt(day + "DANCE", 1);
+            }
+            sample.apply();
+            activity = HabitActivity.class;
+        }
+        startActivity(new Intent(this, activity));
+        finish();
+    }
+}
+JAVA
+  sudo apt-get update -qq && sudo apt-get install -y imagemagick
+  ./gradlew :app:assembleDebug
+  exit
+fi
+[[ "$1" == capture ]]
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+mkdir -p captures
+for screen in history routine; do
+  adb shell am start -W -S -n net.oddship.movealarm/.CaptureActivity --es screen "$screen"
+  sleep 3
+  adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+  adb exec-out screencap -p >"captures/$screen.png"
+  convert "captures/$screen.png" -resize 640x -quality 88 "captures/$screen.webp"
+done
