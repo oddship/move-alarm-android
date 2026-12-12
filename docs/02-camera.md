@@ -25,3 +25,7 @@ Move Alarm remembers the lens per exercise and the zoom choice per lens. Tap the
 Turn on **Pose overlay** to see which joints the app detects. Step back if joints disappear, try lighting yourself from the front, and follow the movement cue on screen. For push-ups, try the other camera angle if needed.
 
 Pose detection runs on your phone. Camera frames are discarded after processing.
+
+## Get a practice tip
+
+On phones with Gemini Nano ready, finish a practice and tap **Get a practice tip**. Move Alarm sends a tally of the detector’s cues to the on-device model. It can suggest a framing adjustment based on those cues. It does not see video or assess your exercise form.

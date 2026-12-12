@@ -39,3 +39,7 @@ description: A free, open-source Android alarm with no ads. Stop it with push-up
 </div>
 <img class="move-first-alarm-art" src="_static/morning-practice.webp" alt="A man practising a side-step in front of a phone propped up in a modern Bengaluru flat" width="900" height="600" loading="lazy">
 </div>
+
+## Keep moving after the alarm
+
+Try a seven-minute standing routine, then see your active days in [Movement history](setup/#track-a-habit). On compatible phones, the [on-device assistant](setup/#use-the-on-device-assistant) can draft an alarm or tailor a routine.

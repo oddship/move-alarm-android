@@ -1,6 +1,6 @@
 ---
 title: Demo
-description: Walk through the alarm editor and explore illustrated jumping jacks, push-ups, and dance poses.
+description: Explore the alarm list, seven-minute routine, movement calendar and on-device assistant.
 ---
 
 # See Move Alarm in action
@@ -19,6 +19,31 @@ description: Walk through the alarm editor and explore illustrated jumping jacks
   </div>
   <a class="move-hero-screen" href="../_static/screenshots/alarm-sheet.webp"><img class="move-screen" src="../_static/screenshots/alarm-sheet.webp" alt="Alarm editor with a large clock, weekday buttons, and a push-up target" width="648" height="1440"></a>
 </div>
+
+## A morning with Move Alarm
+
+Tap any screen to enlarge it. These captures use sample alarm and activity data on an Android emulator.
+
+<div class="move-gallery">
+  <figure>
+    <a href="../_static/screenshots/home.webp"><img class="move-screen" src="../_static/screenshots/home.webp" alt="Alarm list with the next countdown, skip control and setup check" loading="lazy"></a>
+    <figcaption><strong>Before bed</strong><br>Check when the next alarm rings. Use Skip next for a day off.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/routine.webp"><img class="move-screen" src="../_static/screenshots/routine.webp" alt="March in place with a timer, instructions and a preview of shoulder rolls" loading="lazy"></a>
+    <figcaption><strong>After the challenge</strong><br>Start an optional seven-minute routine. The alarm is silent and the camera is off.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/history.webp"><img class="move-screen" src="../_static/screenshots/history.webp" alt="Amber weekly activity grid showing six consecutive days and details for the selected day" loading="lazy"></a>
+    <figcaption><strong>Movement history</strong><br>Tap a day to see which challenges and routines you finished.</figcaption>
+  </figure>
+  <figure>
+    <a href="../_static/screenshots/assistant.webp"><img class="move-screen" src="../_static/screenshots/assistant.webp" alt="Assistant menu with alarm, routine and briefing options" loading="lazy"></a>
+    <figcaption><strong>On-device assistant</strong><br>Menu preview with simulated availability. The options appear when Gemini Nano is ready.</figcaption>
+  </figure>
+</div>
+
+[How activity counts](../setup/#track-a-habit) · [Try the assistant](../setup/#use-the-on-device-assistant)
 
 ## Try the pose overlay
 

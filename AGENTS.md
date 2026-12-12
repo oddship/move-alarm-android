@@ -21,3 +21,9 @@
 - For alarm changes, check a locked 30-second test, muted volume, denied permissions, simultaneous alarms, skip and undo, reboot before first unlock, time-zone changes, timeout and emergency stop. For movement changes, check low light, both lenses, rotation or recreation, and the transition into and out of the routine.
 - For site changes, follow `.github/workflows/pages.yml`. Check the rendered mobile guide, real demo assets, share card and download links. The release-link script resolves published APKs. Verify Pages deployment separately from the docs build.
 - Follow `docs/RELEASE.md` for requested releases. Match version name and tag, increase the version code and preserve signing identity, certificate verification and SHA-256 checksums. Release branches and tags trigger publishing.
+
+## On-device features and history
+
+- Check Gemini Nano availability at runtime. Keep prompts optional and local, with no automatic model downloads. Validate generated values against supported exercises and limits. Require review before saving alarms or starting a suggested routine.
+- Count real challenge completions and finished routines by local date. Exclude practice, tests, emergency stops and skipped movement intervals. Keep daily counts in credential-protected storage.
+- Label sample calendar data and simulated model availability in screenshots. A menu screenshot does not verify model inference.
